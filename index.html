@@ -140,6 +140,9 @@
       .empty button { margin-top: 1.2rem; border: none; border-radius: 999px; background: var(--accent); color: var(--on-accent); padding: .65rem 1.3rem; font-size: .875rem; font-weight: 500; }
       footer { margin-top: 4rem; font-size: .8rem; color: var(--dim); line-height: 1.8; }
       footer a { color: inherit; }
+      .visit-count { margin: 1.1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--border); letter-spacing: .04em; }
+      .visit-count[hidden] { display: none; }
+      .visit-count .num { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
       /* sheets */
       .overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(10,6,20,.55); backdrop-filter: blur(2px); }
       @media (min-width: 640px) { .overlay { align-items: center; padding: 1.5rem; } }
@@ -292,6 +295,7 @@
 
       <footer>
         <p>预置照片来自公开网络，新卡片默认按主题搜索真实照片配图，来源与署名在每张卡片的详情里。不注册也能逛大厅、贴小墙、梦想成真和自己做卡片，记录保存在这台设备的浏览器本地。注册登录后会出现 LLM 配置，个人记录与 LLM 配置（服务商、接口地址、模型名）会同步到云端，换设备登录即可恢复；API key 只保留在这台设备的浏览器本地、绝不随账号同步，AI 请求从你的浏览器直连你选的模型服务商。</p>
+        <p class="visit-count" id="visitCount" hidden>累计访问 <span class="num" id="visitTotal"></span> 次</p>
       </footer>
     </main>
 
@@ -2407,6 +2411,23 @@
       if (auth) openAccountSheet(); else openAuthSheet('login');
     });
 
+    /* ---------- 累计访问计数 ----------
+       同一浏览器会话只记一次：无标记时 POST 计数并在成功后写入标记，刷新走 GET 只读。
+       接口不可用（预览无后端 / KV 未绑定）时页脚不显示，不编造数字、不打扰用户。 */
+    function loadVisitCount() {
+      var counted = false;
+      try { counted = !!sessionStorage.getItem('meihao-visit-counted'); } catch (e) { /* 忽略 */ }
+      api('/api/visits', { method: counted ? 'GET' : 'POST', auth: false }).then(function (resp) {
+        var total = resp && resp.total;
+        if (typeof total !== 'number' || !isFinite(total) || total < 0) return;
+        if (!counted) {
+          try { sessionStorage.setItem('meihao-visit-counted', '1'); } catch (e) { /* 忽略 */ }
+        }
+        $('visitTotal').textContent = String(Math.floor(total)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        $('visitCount').hidden = false;
+      }).catch(function () { /* 静默：页脚保持不显示计数 */ });
+    }
+
     /* ---------- 启动 ---------- */
     loadState();
     migrateLegacyConfig();
@@ -2417,6 +2438,7 @@
     updateMsgBtn();
     restoreSession();
     loadSharedCards();
+    loadVisitCount();
     if (auth) fetchNotifications();
     </script>
   </body>

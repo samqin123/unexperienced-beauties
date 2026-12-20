@@ -635,6 +635,18 @@ export async function onRequest({ request, env }) {
       return json({ ok: true });
     }
 
+
+    if (path === "/api/visits" && (method === "GET" || method === "POST")) {
+      // 累计访问计数：前端同一浏览器会话只 POST 一次，刷新走 GET。
+      const raw = await store.get("visits_total");
+      let total = Number(raw) || 0;
+      if (method === "POST") {
+        total += 1;
+        await store.put("visits_total", String(total));
+      }
+      return json({ ok: true, total });
+    }
+
     return json({ ok: false, error: "接口不存在" }, 404);
   } catch (err) {
     return json({ ok: false, error: "服务器开小差了，请稍后再试" }, 500);
