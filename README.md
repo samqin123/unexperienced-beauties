@@ -30,17 +30,13 @@
 - **key 只保存在你自己的浏览器本地**，请求由浏览器直连你选的服务商，不经过本站任何服务器；随时可一键清除
 - 没配 key 也能完整浏览、抽卡、贴墙
 
-## 部署（EdgeOne Pages + GitHub Actions）
+## 部署（EdgeOne Pages GitHub 自动部署）
 
-推送到 `main` 分支会自动部署到 EdgeOne Pages，工作流见 `.github/workflows/deploy_git_actions.yaml`。
+本仓库已导入腾讯云 EdgeOne Pages（项目 `unexperienced-beauties`，Provider 为 GitHub），推送到 `main` 分支后 EdgeOne 会自动构建部署，无需 GitHub Actions 和 API Token。
 
-首次部署前需要配置一次：
+构建设置：无构建命令，输出目录为仓库根目录（`index.html` 在根目录，`functions/` 为 Edge Functions）。
 
-1. 在 [EdgeOne Pages 控制台](https://console.edgeone.ai/pages) 获取 API Token（参考官方文档《使用 GitHub Actions》：https://pages.edgeone.ai/document/use-github-actions ）。
-2. 在本仓库 **Settings → Secrets and variables → Actions** 中新建仓库 Secret，名称 `EDGEONE_API_TOKEN`，值填上一步的 Token。
-3. 推送代码到 `main`，或在 Actions 页手动运行 **Deploy to EdgeOne Pages** 工作流。EdgeOne 项目 `unexperienced-beauties` 不存在时会自动创建。
-
-> Token 只放在 GitHub Secrets 里，不要写进代码或提交到仓库。
+> 仓库里的 `.github/workflows/deploy_git_actions.yaml` 是早期尝试 Actions 部署时留下的，已停用；GitHub 导入型项目不支持 Actions 上传部署，二选一即可。
 
 ## 本地运行
 
