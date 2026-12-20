@@ -32,7 +32,7 @@
 
 ## 部署（EdgeOne Pages + GitHub Actions）
 
-推送到 `main` 分支会自动部署到 EdgeOne Pages，工作流见 `.github/workflows/deploy.yml`。
+推送到 `main` 分支会自动部署到 EdgeOne Pages，工作流见 `.github/workflows/deploy_git_actions.yaml`。
 
 首次部署前需要配置一次：
 
