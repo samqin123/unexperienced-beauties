@@ -1,0 +1,39 @@
+name: Deploy to EdgeOne Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check EdgeOne token
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+        run: |
+          if [ -z "$EDGEONE_API_TOKEN" ]; then
+            echo "::error::缺少仓库 Secret EDGEONE_API_TOKEN。请在 EdgeOne Pages 控制台获取 API Token 后，到仓库 Settings -> Secrets and variables -> Actions 中添加。"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Stage site files
+        run: |
+          mkdir -p dist
+          cp index.html dist/
+          cp -r functions dist/
+
+      - name: Deploy to EdgeOne Pages
+        run: npx edgeone pages deploy ./dist -n unexperienced-beauties -t "$EDGEONE_API_TOKEN" -e production
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
