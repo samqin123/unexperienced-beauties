@@ -10,6 +10,13 @@
 //   POST /api/auth/logout   Authorization: Bearer <token>
 //   GET  /api/me            Authorization: Bearer <token> -> {ok, user, data}
 //   PUT  /api/data          Authorization: Bearer <token> {data}
+//   GET  /api/cards?limit=60                 -> {ok, cards} 社区大厅分享卡
+//   POST /api/cards         Authorization: Bearer <token> {card} 分享美好
+//   DELETE /api/cards/<id>  Authorization: Bearer <token> 撤回自己的分享
+//   POST /api/notifications  Authorization: Bearer <token> 梦想被实现时通知分享者
+//   GET  /api/notifications  Authorization: Bearer <token> 站内消息列表
+//   POST /api/notifications/read Authorization: Bearer <token> 标记已读
+// 注意：EdgeOne KV 的 key 只支持字母、数字、下划线，用户名等先哈希再拼 key。
 //
 // 说明（测试版）：无邮箱验证、暂不支持找回密码；密码以 PBKDF2 加盐哈希存储，
 // 会话 token 只存哈希。KV 为最终一致性，极端并发下可能有秒级延迟。
@@ -84,7 +91,7 @@ async function createSession(store, usernameKey) {
   const token = randomHex(32);
   const tokenHash = await sha256Hex(token);
   await store.put(
-    `session:${tokenHash}`,
+    `session_${tokenHash}`,
     JSON.stringify({
       usernameKey,
       expiresAt: Date.now() + SESSION_TTL_SECONDS * 1000,
@@ -99,7 +106,7 @@ async function requireUser(store, request) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
-  const raw = await store.get(`session:${tokenHash}`);
+  const raw = await store.get(`session_${tokenHash}`);
   if (!raw) return null;
   try {
     const session = JSON.parse(raw);
@@ -110,8 +117,16 @@ async function requireUser(store, request) {
   }
 }
 
+async function userRecordKey(usernameKey) {
+  return `user_${await sha256Hex(usernameKey)}`;
+}
+
+async function userDataKey(usernameKey) {
+  return `data_${await sha256Hex(usernameKey)}`;
+}
+
 async function readUserData(store, usernameKey) {
-  const raw = await store.get(`data:${usernameKey}`);
+  const raw = await store.get(await userDataKey(usernameKey));
   if (!raw) return null;
   try {
     return JSON.parse(raw);
@@ -127,7 +142,7 @@ async function rateLimited(store, request, action) {
     request.headers.get("x-forwarded-for") ||
     "unknown";
   const minute = Math.floor(Date.now() / 60000);
-  const key = `rl:${action}:${await sha256Hex(ip)}:${minute}`;
+  const key = `rl_${action}_${await sha256Hex(ip)}_${minute}`;
   const count = Number((await store.get(key)) || 0) + 1;
   await store.put(key, String(count), { expirationTtl: 120 });
   return count > 20;
@@ -153,7 +168,91 @@ function validateCredentials(body) {
   return { username, password, usernameKey: username.toLowerCase() };
 }
 
-export async function onRequest({ request }) {
+
+// ---- 内容检查（测试版关键词规则，后端为权威判定）----
+// 命中暴力/色情/辱骂内容：拒绝提交、记录违规、通知管理员。不自动冻结账号，
+// 冻结由管理员在站内消息里手工确认（POST /api/admin/freeze），可解冻。
+// 管理员账号：在 EdgeOne 项目环境变量里设置 ADMIN_USERNAME 为管理员的站内用户名，
+// 违规信息会发到该账号的站内消息；未设置时只记录在 KV（violation_ 前缀）。
+const MODERATION_RULES = [
+  { category: "色情", words: ["色情网站","黄色网站","黄片","约炮","裸聊","卖淫","嫖娼","援交","成人视频","porn","xxx视频","onlyfans"] },
+  { category: "暴力", words: ["杀人方法","砍死","弄死你","打死你","制作炸弹","炸弹制作","制毒","贩毒","买卖枪支","枪支买卖","自杀方法","割腕方法"] },
+  { category: "辱骂", words: ["傻逼","煞笔","操你妈","草你妈","贱人","婊子","去死吧","狗杂种","王八蛋","fuckyou","bitch"] },
+];
+
+function moderateText(text) {
+  const normalized = String(text || "").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+  for (const rule of MODERATION_RULES) {
+    for (const word of rule.words) {
+      if (normalized.includes(word)) return rule.category;
+    }
+  }
+  return null;
+}
+
+async function handleViolation(store, env, usernameKey, username, category, excerpt) {
+  const userKey = await userRecordKey(usernameKey);
+  const raw = await store.get(userKey);
+  const user = raw ? JSON.parse(raw) : { username };
+  const count = (user.violationCount || 0) + 1;
+  user.violationCount = count;
+  await store.put(userKey, JSON.stringify(user));
+
+  const now = Date.now();
+  const id = randomHex(8);
+  const record = {
+    id, type: "violation", username, category,
+    excerpt: String(excerpt || "").slice(0, 200),
+    violationCount: count,
+    createdAt: new Date(now).toISOString(), read: false,
+  };
+  await store.put(`violation_${String(now).padStart(13, "0")}_${id}`, JSON.stringify(record));
+
+  const admin = String(env?.ADMIN_USERNAME || "").trim();
+  if (admin && admin.toLowerCase() !== usernameKey) {
+    const adminHash = await sha256Hex(admin.toLowerCase());
+    await store.put(
+      `msg_${adminHash}_${String(now).padStart(13, "0")}_${id}`,
+      JSON.stringify({
+        id, type: "violation", from: username, cardId: "",
+        cardTitle: `违规内容（${category}）`,
+        note: record.excerpt,
+        realizedAt: "", createdAt: record.createdAt, read: false,
+      }),
+    );
+  }
+  return { count };
+}
+
+async function frozenResponse(store, usernameKey) {
+  const raw = await store.get(await userRecordKey(usernameKey));
+  if (!raw) return null;
+  const user = JSON.parse(raw);
+  if (user.frozenUntil && user.frozenUntil > Date.now()) {
+    return json({
+      ok: false, code: "frozen",
+      error: "账号因违规已被暂时冻结",
+      frozenUntil: new Date(user.frozenUntil).toISOString(),
+    }, 403);
+  }
+  return null;
+}
+
+async function checkModeration(store, env, session, texts) {
+  const category = moderateText(texts.filter(Boolean).join(" "));
+  if (!category) return null;
+  const raw = await store.get(await userRecordKey(session.usernameKey));
+  const username = raw ? JSON.parse(raw).username : session.usernameKey;
+  await handleViolation(
+    store, env, session.usernameKey, username, category, texts.join(" "),
+  );
+  return json({
+    ok: false, code: "violation", category,
+    error: `内容涉及${category}，已被拒绝并记录，管理员会收到通知`,
+  }, 403);
+}
+
+export async function onRequest({ request, env }) {
   const store = kv();
   if (!store) {
     return json(
@@ -174,14 +273,17 @@ export async function onRequest({ request }) {
       const cred = validateCredentials(await parseBody(request));
       if (cred.error) return json({ ok: false, error: cred.error }, 400);
 
-      const existing = await store.get(`user:${cred.usernameKey}`);
+      if (moderateText(cred.username)) {
+        return json({ ok: false, code: "violation", error: "用户名包含违规内容，请换一个" }, 400);
+      }
+      const existing = await store.get(await userRecordKey(cred.usernameKey));
       if (existing) {
         return json({ ok: false, error: "这个用户名已被注册，换一个试试" }, 409);
       }
       const salt = randomHex(16);
       const passwordHash = await hashPassword(cred.password, salt);
       await store.put(
-        `user:${cred.usernameKey}`,
+        await userRecordKey(cred.usernameKey),
         JSON.stringify({
           username: cred.username,
           salt,
@@ -206,12 +308,19 @@ export async function onRequest({ request }) {
       const cred = validateCredentials(await parseBody(request));
       if (cred.error) return json({ ok: false, error: cred.error }, 400);
 
-      const raw = await store.get(`user:${cred.usernameKey}`);
+      const raw = await store.get(await userRecordKey(cred.usernameKey));
       if (!raw) return json({ ok: false, error: "用户名或密码不正确" }, 401);
       const user = JSON.parse(raw);
       const passwordHash = await hashPassword(cred.password, user.salt);
       if (!timingSafeEqual(passwordHash, user.passwordHash)) {
         return json({ ok: false, error: "用户名或密码不正确" }, 401);
+      }
+      if (user.frozenUntil && user.frozenUntil > Date.now()) {
+        return json({
+          ok: false, code: "frozen",
+          error: "账号因违规已被暂时冻结",
+          frozenUntil: new Date(user.frozenUntil).toISOString(),
+        }, 403);
       }
       const token = await createSession(store, cred.usernameKey);
       return json({
@@ -224,14 +333,14 @@ export async function onRequest({ request }) {
 
     if (path === "/api/auth/logout" && method === "POST") {
       const session = await requireUser(store, request);
-      if (session) await store.delete(`session:${session.tokenHash}`);
+      if (session) await store.delete(`session_${session.tokenHash}`);
       return json({ ok: true });
     }
 
     if (path === "/api/me" && method === "GET") {
       const session = await requireUser(store, request);
       if (!session) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
-      const raw = await store.get(`user:${session.usernameKey}`);
+      const raw = await store.get(await userRecordKey(session.usernameKey));
       const username = raw ? JSON.parse(raw).username : session.usernameKey;
       return json({
         ok: true,
@@ -251,8 +360,279 @@ export async function onRequest({ request }) {
       if (new TextEncoder().encode(serialized).length > MAX_DATA_BYTES) {
         return json({ ok: false, error: "个人记录太大了，暂时无法同步" }, 413);
       }
-      await store.put(`data:${session.usernameKey}`, serialized);
+      await store.put(await userDataKey(session.usernameKey), serialized);
       return json({ ok: true, updatedAt: new Date().toISOString() });
+    }
+
+
+    if (path === "/api/cards" && method === "GET") {
+      const limit = Math.min(
+        Math.max(Number(url.searchParams.get("limit")) || 60, 1),
+        100,
+      );
+      const listed = await store.list({ prefix: "shared_", limit: 256 });
+      const keys = (listed.keys || [])
+        .map((k) => (typeof k === "string" ? k : k.key))
+        .filter(Boolean)
+        .sort()
+        .reverse()
+        .slice(0, limit);
+      const cards = [];
+      for (const key of keys) {
+        const raw = await store.get(key);
+        if (!raw) continue;
+        try {
+          const card = JSON.parse(raw);
+          delete card.contributorKey;
+          cards.push(card);
+        } catch {}
+      }
+      return json({ ok: true, cards });
+    }
+
+    if (path === "/api/cards" && method === "POST") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录后才能分享美好" }, 401);
+      if (await rateLimited(store, request, "share")) {
+        return json({ ok: false, error: "分享太频繁了，请稍后再试" }, 429);
+      }
+      const body = await parseBody(request);
+      const input = body?.card || {};
+      const title = String(input.title || "").trim().slice(0, 60);
+      const note = String(input.note || "").trim().slice(0, 300);
+      const category = String(input.category || "").trim().slice(0, 30);
+      const mood = String(input.mood || "").trim().slice(0, 30);
+      const photo = String(input.photo || "");
+      const photoSource = String(input.photoSource || "").slice(0, 500);
+      if (!title) return json({ ok: false, error: "卡片需要一个标题" }, 400);
+      if (photo && !photo.startsWith("https://") && !photo.startsWith("data:image/")) {
+        return json({ ok: false, error: "配图格式不正确" }, 400);
+      }
+      const frozen = await frozenResponse(store, session.usernameKey);
+      if (frozen) return frozen;
+      const violation = await checkModeration(store, env, session, [title, note, category, mood]);
+      if (violation) return violation;
+      const rawUser = await store.get(await userRecordKey(session.usernameKey));
+      const contributor = rawUser
+        ? JSON.parse(rawUser).username
+        : session.usernameKey;
+      const now = Date.now();
+      const id = randomHex(8);
+      const card = {
+        id,
+        title,
+        note,
+        category,
+        mood,
+        photo,
+        photoSource,
+        contributor,
+        contributorKey: session.usernameKey,
+        createdAt: new Date(now).toISOString(),
+      };
+      const serialized = JSON.stringify(card);
+      if (new TextEncoder().encode(serialized).length > 256 * 1024) {
+        return json({ ok: false, error: "卡片太大了（配图过大），换一张小一点的图试试" }, 413);
+      }
+      await store.put(`shared_${String(now).padStart(13, "0")}_${id}`, serialized);
+      const { contributorKey, ...publicCard } = card;
+      return json({ ok: true, card: publicCard });
+    }
+
+    if (path.startsWith("/api/cards/") && method === "DELETE") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
+      const id = path.slice("/api/cards/".length);
+      if (!/^[a-f0-9]{16}$/.test(id)) {
+        return json({ ok: false, error: "卡片不存在" }, 404);
+      }
+      const listed = await store.list({ prefix: "shared_", limit: 256 });
+      const key = (listed.keys || [])
+        .map((k) => (typeof k === "string" ? k : k.key))
+        .find((k) => k && k.endsWith(`_${id}`));
+      if (!key) return json({ ok: false, error: "卡片不存在" }, 404);
+      const raw = await store.get(key);
+      const card = raw ? JSON.parse(raw) : null;
+      if (!card || card.contributorKey !== session.usernameKey) {
+        return json({ ok: false, error: "只能撤回自己分享的卡片" }, 403);
+      }
+      await store.delete(key);
+      return json({ ok: true });
+    }
+
+
+    if (path === "/api/notifications" && method === "POST") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录后才能通知分享者" }, 401);
+      if (await rateLimited(store, request, "notify")) {
+        return json({ ok: false, error: "通知太频繁了，请稍后再试" }, 429);
+      }
+      const body = await parseBody(request);
+      const toContributor = String(body?.toContributor || "").trim();
+      const cardTitle = String(body?.cardTitle || "").trim().slice(0, 60);
+      if (!toContributor || !cardTitle) {
+        return json({ ok: false, error: "通知内容不完整" }, 400);
+      }
+      const frozen = await frozenResponse(store, session.usernameKey);
+      if (frozen) return frozen;
+      const violation = await checkModeration(store, env, session, [cardTitle, String(body?.note || "")]);
+      if (violation) return violation;
+      const recipientKey = toContributor.toLowerCase();
+      if (recipientKey === session.usernameKey) return json({ ok: true });
+      const recipient = await store.get(await userRecordKey(recipientKey));
+      if (!recipient) return json({ ok: false, error: "分享者不存在" }, 404);
+      const rawSender = await store.get(await userRecordKey(session.usernameKey));
+      const from = rawSender ? JSON.parse(rawSender).username : session.usernameKey;
+      const now = Date.now();
+      const id = randomHex(8);
+      const message = {
+        id,
+        type: "dream_realized",
+        from,
+        cardId: String(body?.cardId || "").slice(0, 64),
+        cardTitle,
+        note: String(body?.note || "").trim().slice(0, 300),
+        realizedAt: String(body?.realizedAt || "").slice(0, 40),
+        createdAt: new Date(now).toISOString(),
+        read: false,
+      };
+      const recipientHash = await sha256Hex(recipientKey);
+      await store.put(
+        `msg_${recipientHash}_${String(now).padStart(13, "0")}_${id}`,
+        JSON.stringify(message),
+      );
+      return json({ ok: true });
+    }
+
+    if (path === "/api/notifications" && method === "GET") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
+      const recipientHash = await sha256Hex(session.usernameKey);
+      const listed = await store.list({ prefix: `msg_${recipientHash}_`, limit: 256 });
+      const keys = (listed.keys || [])
+        .map((k) => (typeof k === "string" ? k : k.key))
+        .filter(Boolean)
+        .sort()
+        .reverse()
+        .slice(0, 100);
+      const messages = [];
+      for (const key of keys) {
+        const raw = await store.get(key);
+        if (!raw) continue;
+        try { messages.push(JSON.parse(raw)); } catch {}
+      }
+      return json({
+        ok: true,
+        unread: messages.filter((m) => !m.read).length,
+        messages,
+      });
+    }
+
+    if (path === "/api/notifications/read" && method === "POST") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
+      const body = await parseBody(request);
+      const ids = Array.isArray(body?.ids) ? new Set(body.ids) : null;
+      const recipientHash = await sha256Hex(session.usernameKey);
+      const listed = await store.list({ prefix: `msg_${recipientHash}_`, limit: 256 });
+      const keys = (listed.keys || [])
+        .map((k) => (typeof k === "string" ? k : k.key))
+        .filter(Boolean);
+      for (const key of keys) {
+        const raw = await store.get(key);
+        if (!raw) continue;
+        try {
+          const message = JSON.parse(raw);
+          if (!message.read && (body?.all || (ids && ids.has(message.id)))) {
+            message.read = true;
+            await store.put(key, JSON.stringify(message));
+          }
+        } catch {}
+      }
+      return json({ ok: true });
+    }
+
+
+    if ((path === "/api/admin/freeze" || path === "/api/admin/unfreeze") && method === "POST") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
+      const admin = String(env?.ADMIN_USERNAME || "").trim().toLowerCase();
+      if (!admin || session.usernameKey !== admin) {
+        return json({ ok: false, error: "只有管理员可以冻结账号" }, 403);
+      }
+      const body = await parseBody(request);
+      const target = String(body?.username || "").trim();
+      if (!target) return json({ ok: false, error: "缺少用户名" }, 400);
+      const targetKey = await userRecordKey(target.toLowerCase());
+      const raw = await store.get(targetKey);
+      if (!raw) return json({ ok: false, error: "用户不存在" }, 404);
+      const user = JSON.parse(raw);
+      if (path === "/api/admin/freeze") {
+        const hours = Math.min(Math.max(Number(body?.hours) || 24, 1), 24 * 30);
+        user.frozenUntil = Date.now() + hours * 3600e3;
+        await store.put(targetKey, JSON.stringify(user));
+        return json({ ok: true, frozenUntil: new Date(user.frozenUntil).toISOString() });
+      }
+      delete user.frozenUntil;
+      await store.put(targetKey, JSON.stringify(user));
+      return json({ ok: true });
+    }
+
+
+    if (path === "/api/admin/init" && method === "POST") {
+      // 管理员初始化：默认密码来自环境变量 ADMIN_PASSWORD（站长在控制台设置）。
+      // 账号不存在则创建，已存在则重置为默认密码。凭默认密码操作，限流防爆破。
+      const adminName = String(env?.ADMIN_USERNAME || "").trim();
+      const adminPassword = String(env?.ADMIN_PASSWORD || "");
+      if (!adminName || !adminPassword) {
+        return json({ ok: false, error: "管理员尚未配置（缺少 ADMIN_USERNAME / ADMIN_PASSWORD）" }, 503);
+      }
+      if (await rateLimited(store, request, "admininit")) {
+        return json({ ok: false, error: "尝试太频繁，请稍后再试" }, 429);
+      }
+      const body = await parseBody(request);
+      const username = String(body?.username || "").trim();
+      const password = String(body?.password || "");
+      if (username.toLowerCase() !== adminName.toLowerCase() ||
+          !timingSafeEqual(await sha256Hex(password), await sha256Hex(adminPassword))) {
+        return json({ ok: false, error: "管理员用户名或默认密码不正确" }, 401);
+      }
+      const usernameKey = adminName.toLowerCase();
+      const userKey = await userRecordKey(usernameKey);
+      const raw = await store.get(userKey);
+      const user = raw ? JSON.parse(raw) : { username: adminName, createdAt: new Date().toISOString() };
+      user.username = adminName;
+      user.salt = randomHex(16);
+      user.passwordHash = await hashPassword(adminPassword, user.salt);
+      user.iterations = PBKDF2_ITERATIONS;
+      delete user.frozenUntil;
+      await store.put(userKey, JSON.stringify(user));
+      const token = await createSession(store, usernameKey);
+      return json({ ok: true, token, user: { username: adminName }, data: await readUserData(store, usernameKey) });
+    }
+
+    if (path === "/api/auth/change-password" && method === "POST") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
+      const body = await parseBody(request);
+      const currentPassword = String(body?.currentPassword || "");
+      const newPassword = String(body?.newPassword || "");
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        return json({ ok: false, error: "新密码至少 8 位" }, 400);
+      }
+      const userKey = await userRecordKey(session.usernameKey);
+      const raw = await store.get(userKey);
+      if (!raw) return json({ ok: false, error: "用户不存在" }, 404);
+      const user = JSON.parse(raw);
+      const currentHash = await hashPassword(currentPassword, user.salt);
+      if (!timingSafeEqual(currentHash, user.passwordHash)) {
+        return json({ ok: false, error: "当前密码不正确" }, 401);
+      }
+      user.salt = randomHex(16);
+      user.passwordHash = await hashPassword(newPassword, user.salt);
+      user.iterations = PBKDF2_ITERATIONS;
+      await store.put(userKey, JSON.stringify(user));
+      return json({ ok: true });
     }
 
     return json({ ok: false, error: "接口不存在" }, 404);

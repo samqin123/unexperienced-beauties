@@ -192,6 +192,15 @@
       .auth-tab[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
       .auth-warn { margin-top: 1rem; border-radius: 1rem; border: 1px dashed var(--accent); padding: 1rem; font-size: .875rem; line-height: 1.8; }
       .auth-warn strong { color: var(--accent); }
+      .msg-badge { font-size: .7rem; font-weight: 700; line-height: 1; border-radius: 999px; padding: .2rem .45rem; background: var(--accent); color: var(--on-accent); }
+      .msg-badge[hidden] { display: none; }
+      .notice-item { border: 1px solid var(--border); border-radius: 1rem; padding: .9rem 1rem; margin-top: .6rem; background: var(--bg); }
+      .notice-item.unread { border-color: var(--accent); }
+      .notice-item p { margin: 0; line-height: 1.7; font-size: .92rem; }
+      .notice-item .when { color: var(--dim); font-size: .8rem; margin-top: .3rem; }
+      .toggle-row { display: flex; align-items: center; gap: .6rem; margin-top: 1rem; font-size: .9rem; }
+      .toggle-btn { flex: none; border: 1px solid var(--border); background: var(--bg); color: var(--dim); border-radius: 999px; padding: .45rem .9rem; font-size: .85rem; font-weight: 600; }
+      .toggle-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
       @media (prefers-reduced-motion: reduce) { .sync-dot.syncing { animation: none; } }
     </style>
   </head>
@@ -217,7 +226,12 @@
             </button>
             <button type="button" class="pill-btn" id="logoutBtn" hidden>退出</button>
           </span>
-          <button type="button" class="pill-btn" id="llmBtn" aria-label="打开 LLM 配置">
+          <button type="button" class="pill-btn" id="msgBtn" aria-label="打开站内消息" hidden>
+            <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span>消息</span>
+            <span class="msg-badge" id="msgBadge" hidden></span>
+          </button>
+          <button type="button" class="pill-btn" id="llmBtn" aria-label="打开 LLM 配置" hidden>
             <span class="dot" id="llmDot" aria-hidden="true"></span>
             <span id="llmBtnText">LLM 配置</span>
           </button>
@@ -241,7 +255,7 @@
         </button>
       </section>
       <div class="ai-six-row">
-        <button type="button" class="link-btn" id="aiSixBtn">让 AI 想 6 个全新的美好（用你自己的 API key）→</button>
+        <button type="button" class="link-btn" id="aiSixBtn">让 AI 想 6 个全新的美好（注册后配自己的 API key）→</button>
       </div>
 
       <section id="handSection" hidden aria-label="这一把美好">
@@ -262,7 +276,7 @@
       <div id="wallArea"></div>
 
       <footer>
-        <p>照片来自公开网络，来源链接在每张卡片的详情里。不注册也能完整使用：你的小墙和梦想成真保存在这台设备的浏览器本地。注册登录后，个人记录会同步到云端，换设备登录即可恢复；AI 功能由你自带 API key，key 只存浏览器本地、不会随账号同步，请求从你的浏览器直连你选的模型服务商。</p>
+        <p>预置照片来自公开网络，新卡片默认按主题搜索真实照片配图，来源与署名在每张卡片的详情里。不注册也能逛大厅、贴小墙、梦想成真和自己做卡片，记录保存在这台设备的浏览器本地。注册登录后会出现 LLM 配置，个人记录与 LLM 配置（服务商、接口地址、模型名）会同步到云端，换设备登录即可恢复；API key 只保留在这台设备的浏览器本地、绝不随账号同步，AI 请求从你的浏览器直连你选的模型服务商。</p>
       </footer>
     </main>
 
@@ -344,28 +358,36 @@
     var PROVIDERS = [
       { id:'deepseek', name:'DeepSeek', baseUrl:'https://api.deepseek.com', model:'deepseek-v4-flash',
         registerUrl:'https://platform.deepseek.com/api_keys',
-        steps:'注册并登录 DeepSeek 开放平台 → 左侧「API keys」→「创建 API key」，复制那串以 sk- 开头的 key，贴到下面即可。' },
+        steps:'注册并登录 DeepSeek 开放平台 → 左侧「API keys」→「创建 API key」，复制那串以 sk- 开头的 key，贴到下面即可。',
+        imageModel:'', imageHint:'DeepSeek 没有生图模型。想用 AI 配图，建议把生图切到「独立配置」，选一家支持生图的（如智谱、硅基流动）。' },
       { id:'qwen', name:'通义千问（阿里云百炼）', baseUrl:'https://dashscope.aliyuncs.com/compatible-mode/v1', model:'qwen-plus',
         registerUrl:'https://bailian.console.aliyun.com/',
-        steps:'注册阿里云账号并实名 → 打开百炼控制台开通服务 → 左侧「API-KEY 管理」→「创建 API Key」（地域选华北2-北京），创建后立刻复制保存。' },
+        steps:'注册阿里云账号并实名 → 打开百炼控制台开通服务 → 左侧「API-KEY 管理」→「创建 API Key」（地域选华北2-北京），创建后立刻复制保存。',
+        imageModel:'qwen-image-3.0', imageHint:'百炼生图常用 qwen-image-3.0 / qwen-image-2.1-turbo（OpenAI 兼容 /images/generations）；模型、接口地域与 key 需一致，以控制台为准。' },
       { id:'glm', name:'智谱 GLM', baseUrl:'https://open.bigmodel.cn/api/paas/v4', model:'glm-5.3-flash',
         registerUrl:'https://bigmodel.cn/apikey/platform',
-        steps:'注册并登录智谱开放平台 → 个人中心「API Keys」→ 在「标准 API key」页签下创建（不要用编程套餐的 key），复制后贴到下面。' },
+        steps:'注册并登录智谱开放平台 → 个人中心「API Keys」→ 在「标准 API key」页签下创建（不要用编程套餐的 key），复制后贴到下面。',
+        imageModel:'cogview-3-flash', imageHint:'智谱生图常用 cogview-3-flash（免费）或 cogview-4、glm-image。' },
       { id:'kimi', name:'Moonshot Kimi', baseUrl:'https://api.moonshot.cn/v1', model:'kimi-k3.1-pro',
         registerUrl:'https://platform.kimi.com/console/api-keys',
-        steps:'在 Kimi 开放平台注册并完成实名 → 控制台「API Keys」→ 创建并复制 key；账户里需要有可用余额才能调用。' },
+        steps:'在 Kimi 开放平台注册并完成实名 → 控制台「API Keys」→ 创建并复制 key；账户里需要有可用余额才能调用。',
+        imageModel:'', imageHint:'Kimi 没有生图模型。想用 AI 配图，建议把生图切到「独立配置」，选一家支持生图的（如智谱、硅基流动）。' },
       { id:'doubao', name:'豆包（火山方舟）', baseUrl:'https://ark.cn-beijing.volces.com/api/v3', model:'doubao-seed-2-2-turbo-261215',
         registerUrl:'https://ark.volcengine.com/region:cn-beijing/apikey',
-        steps:'注册火山引擎并实名 → 进入火山方舟控制台 → 左侧「API Key 管理」创建 key；还要在「开通管理」里开通豆包模型，模型名以控制台为准、可在下面改。' },
+        steps:'注册火山引擎并实名 → 进入火山方舟控制台 → 左侧「API Key 管理」创建 key；还要在「开通管理」里开通豆包模型，模型名以控制台为准、可在下面改。',
+        imageModel:'doubao-seedream-5-5-261028', imageHint:'火山方舟生图常用 doubao-seedream-5-5-261028（Seedream 5.5），需先在控制台开通。' },
       { id:'minimax', name:'MiniMax', baseUrl:'https://api.minimaxi.com/v1', model:'MiniMax-M3.1-Flash',
         registerUrl:'https://platform.minimaxi.com/',
-        steps:'在 MiniMax 开放平台（国内站，域名带 i）注册并实名 →「账户管理 → 接口密钥」→ 创建按量付费的 API Key，复制后贴到下面。' },
+        steps:'在 MiniMax 开放平台（国内站，域名带 i）注册并实名 →「账户管理 → 接口密钥」→ 创建按量付费的 API Key，复制后贴到下面。',
+        imageModel:'', imageHint:'MiniMax 有生图模型，但接口格式与 OpenAI /images/generations 不完全一致；不确定就把生图切到「独立配置」选智谱或硅基流动，或按 MiniMax 控制台文档填。' },
       { id:'siliconflow', name:'硅基流动 SiliconFlow', baseUrl:'https://api.siliconflow.cn/v1', model:'deepseek-ai/DeepSeek-V4.1-Flash',
         registerUrl:'https://cloud.siliconflow.cn/account/ak',
-        steps:'注册并登录硅基流动控制台 →「API 密钥」→「新建 API 密钥」，复制以 sk- 开头的 key；模型广场里有免费模型，模型名可在下面换。' },
+        steps:'注册并登录硅基流动控制台 →「API 密钥」→「新建 API 密钥」，复制以 sk- 开头的 key；模型广场里有免费模型，模型名可在下面换。',
+        imageModel:'Kwai-Kolors/Kolors', imageHint:'硅基流动生图常用 Kwai-Kolors/Kolors（免费）或 Qwen/Qwen-Image。' },
       { id:'custom', name:'自定义（OpenAI 兼容）', baseUrl:'', model:'',
         registerUrl:'',
-        steps:'填任意 OpenAI 兼容接口的 Base URL（通常以 /v1 结尾）、模型名和你的 API key。' }
+        steps:'填任意 OpenAI 兼容接口的 Base URL（通常以 /v1 结尾）、模型名和你的 API key。',
+        imageModel:'', imageHint:'填你接口支持的生图模型名（走 /images/generations）。' }
     ];
 
     /* ---------- 状态（小墙 / 梦想成真 / 自己做的卡片存访客浏览器本地，刷新不丢） ---------- */
@@ -377,16 +399,70 @@
     var filter = '全部';
     var handIds = null;                 // 随机/ AI 的一把
     var uid = 1000;
+    var llmProfile = null;              // {provider, baseUrl, model, imageModel, updatedAt} 随账号同步；不含 API key
+    var currentDetailId = null;         // 当前打开详情的卡片 id（配图异步到达时刷新）
 
-    /* 个人记录对象：小墙 / 梦想成真 / 自己与 AI 做的卡片。
-       注意：LLM 配置与 API key 绝不进入这个对象，不随账号同步。 */
+    /* 个人记录对象：小墙 / 梦想成真 / 自己与 AI 做的卡片 / LLM 配置（不含 key）。
+       provider、Base URL、模型名、生图模型名随账号同步，换设备登录自动恢复；
+       API key 绝不进入这个对象，只保留在当前浏览器本地。 */
     function serializeState() {
       return {
-        v: 1,
+        v: 2,
         pinned: Object.keys(pinned),
         lived: lived,
         custom: cards.filter(function (c) { return String(c.id).charAt(0) === 'u'; }),
-        uid: uid
+        uid: uid,
+        llm: llmProfile ? {
+          provider: llmProfile.provider, baseUrl: llmProfile.baseUrl,
+          model: llmProfile.model, imageModel: llmProfile.imageModel || '',
+          imageMode: llmProfile.imageMode === 'independent' ? 'independent' : 'follow',
+          imageProvider: llmProfile.imageProvider || '',
+          imageBaseUrl: llmProfile.imageBaseUrl || '',
+          updatedAt: llmProfile.updatedAt || 0
+        } : null
+      };
+    }
+    function sanitizeLlmProfile(d) {
+      if (!d || typeof d !== 'object') return null;
+      var base = String(d.baseUrl || '').trim().slice(0, 300);
+      var model = String(d.model || '').trim().slice(0, 120);
+      if (!base || !model) return null;
+      if (!/^https:\/\//.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(base)) return null;
+      var imageBase = String(d.imageBaseUrl || '').trim().slice(0, 300);
+      if (imageBase && !/^https:\/\//.test(imageBase) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(imageBase)) imageBase = '';
+      return {
+        provider: String(d.provider || 'custom').slice(0, 40),
+        baseUrl: base.replace(/\/+$/, ''), model: model,
+        imageModel: String(d.imageModel || '').trim().slice(0, 120),
+        imageMode: d.imageMode === 'independent' ? 'independent' : 'follow',
+        imageProvider: String(d.imageProvider || '').slice(0, 40),
+        imageBaseUrl: imageBase.replace(/\/+$/, ''),
+        updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0
+      };
+    }
+    /* 自定义卡片字段清洗：imageUrl 只接受 https 或 data:image（搜索配图 / AI 生图），
+       过大的 data URI 不进同步数据，避免撑爆云端记录。 */
+    function sanitizeCustomCard(c) {
+      if (!c || !c.id || !c.title) return null;
+      var photo = PHOTOS[c.photo] ? c.photo : PHOTO_KEYS[0];
+      var imageUrl = String(c.imageUrl || '');
+      if (!/^https:\/\//.test(imageUrl) && !/^data:image\/(jpeg|png|webp);base64,/.test(imageUrl)) imageUrl = '';
+      if (imageUrl.length > 420000) imageUrl = '';
+      var source = String(c.source || '');
+      if (!/^https:\/\//.test(source)) source = '';
+      return {
+        id: String(c.id), photo: photo, title: String(c.title).slice(0, 40),
+        note: String(c.note || '').slice(0, 90),
+        category: CATEGORIES.indexOf(c.category) >= 0 ? c.category : '日常',
+        alt: String(c.alt || c.title).slice(0, 80), fromAi: !!c.fromAi,
+        imageUrl: imageUrl, source: source,
+        imageCredit: String(c.imageCredit || '').slice(0, 160),
+        imageKind: ['search', 'ai', 'pool'].indexOf(c.imageKind) >= 0 ? c.imageKind : (imageUrl ? 'search' : 'pool'),
+        imageStyle: String(c.imageStyle || '').slice(0, 20),
+        imageQuery: String(c.imageQuery || '').slice(0, 80),
+        sharedId: String(c.sharedId || '').slice(0, 80),
+        contributor: String(c.contributor || '').slice(0, 40),
+        createdAt: String(c.createdAt || '').slice(0, 40)
       };
     }
     function saveState() {
@@ -402,16 +478,10 @@
         var d = JSON.parse(raw);
         if (!d || typeof d !== 'object') return;
         if (Array.isArray(d.custom)) {
-          var custom = d.custom.filter(function (c) {
-            return c && c.id && c.title && PHOTOS[c.photo];
-          }).map(function (c) {
-            return { id: String(c.id), photo: c.photo, title: String(c.title).slice(0, 40),
-              note: String(c.note || '').slice(0, 90),
-              category: CATEGORIES.indexOf(c.category) >= 0 ? c.category : '日常',
-              alt: String(c.alt || c.title), fromAi: !!c.fromAi };
-          });
+          var custom = d.custom.map(sanitizeCustomCard).filter(Boolean);
           cards = custom.concat(cards);
         }
+        llmProfile = sanitizeLlmProfile(d.llm);
         if (typeof d.uid === 'number' && d.uid > uid) uid = d.uid;
         if (d.lived && typeof d.lived === 'object') {
           Object.keys(d.lived).forEach(function (id) {
@@ -447,6 +517,16 @@
       return m ? m[1] + ' 年 ' + Number(m[2]) + ' 月 ' + Number(m[3]) + ' 日' : '';
     }
 
+    function cardImageSrc(card) { return card.imageUrl || PHOTOS[card.photo] || PHOTOS[PHOTO_KEYS[0]]; }
+    /* 外链配图加载失败时回退到站内照片，不留破图 */
+    document.addEventListener('error', function (e) {
+      var img = e.target;
+      if (img && img.tagName === 'IMG' && img.getAttribute('data-photo-key')) {
+        var fallback = PHOTOS[img.getAttribute('data-photo-key')];
+        if (fallback && img.src !== fallback) img.src = fallback;
+      }
+    }, true);
+
     function cardHtml(card, index, context) {
       context = context || tab;
       var tilt = [-1.1, 0.8, -0.5, 1.2][index % 4];
@@ -454,6 +534,7 @@
       var dream = lived[card.id];
       var badges = '';
       if (card.fromAi) badges += '<span class="badge">' + SPARK_SVG + 'AI 想的</span>';
+      if (card.sharedId || card.shared) badges += '<span class="badge"' + (card.fromAi ? ' style="top:2.2rem"' : '') + '>社区分享</span>';
       if (dream && context !== 'dream') badges += '<span class="badge right">' + HEART_SVG + '梦想成真</span>';
       var memory = '';
       if (context === 'dream' && dream) {
@@ -476,11 +557,13 @@
         + '<span class="tape" aria-hidden="true"></span>'
         + '<button type="button" class="open" data-open="' + esc(card.id) + '" aria-label="打开卡片：' + esc(card.title) + '">'
         + '<span class="photo-wrap" style="display:block">' + badges
-        + '<img class="photo" src="' + PHOTOS[card.photo] + '" alt="' + esc(card.alt || card.title) + '" loading="lazy">'
+        + '<img class="photo" src="' + esc(cardImageSrc(card)) + '" data-photo-key="' + esc(card.photo) + '" alt="' + esc(card.alt || card.title) + '" loading="lazy" referrerpolicy="no-referrer">'
         + '</span>'
         + '<h3 class="font-display">' + esc(card.title) + '</h3>'
         + (card.note ? '<p class="note">' + esc(card.note) + '</p>' : '')
-        + '<p class="meta"><span>' + esc(card.category) + '</span></p>'
+        + '<p class="meta"><span>' + esc(card.category) + '</span>'
+        + (card.contributor ? '<span>贡献者：' + esc(card.contributor) + '</span>' : '')
+        + '</p>'
         + memory
         + '</button>'
         + '<div class="pin-row">' + actions + '</div>'
@@ -613,9 +696,13 @@
       $('sheetOverlay').hidden = false;
       document.body.style.overflow = 'hidden';
     }
+    var pendingAuthAction = null;   // 游客点 AI 功能时记下，注册/登录成功后接着走
+    var keepPending = false;
     function closeSheet() {
       $('sheetOverlay').hidden = true;
       document.body.style.overflow = '';
+      currentDetailId = null;
+      if (!keepPending) pendingAuthAction = null;
     }
     $('sheetClose').addEventListener('click', closeSheet);
     $('sheetBackdrop').addEventListener('click', closeSheet);
@@ -641,18 +728,55 @@
       } else {
         buttons = '<button type="button" class="btn primary" id="dPin">贴到我的小墙</button>';
       }
+      var isCustom = String(card.id).charAt(0) === 'u';
+      var creditLine = '';
+      if (card.imageKind === 'ai') {
+        creditLine = '<p class="meta-line">配图：AI 生成' + (card.imageStyle ? '（' + esc(card.imageStyle) + '）' : '') + '，用你自己的生图模型画的。</p>';
+      } else if (card.imageUrl) {
+        creditLine = '<p class="meta-line">配图：按主题搜索的真实照片'
+          + (card.imageCredit ? ' · ' + esc(card.imageCredit) : '')
+          + (card.source ? ' · <a href="' + esc(card.source) + '" target="_blank" rel="noopener noreferrer">来源与许可</a>' : '')
+          + '</p>';
+      } else if (card.source) {
+        creditLine = '<p class="meta-line">照片来源：<a href="' + esc(card.source) + '" target="_blank" rel="noopener noreferrer">查看原页</a></p>';
+      }
+      var isOwnShared = !!(card.sharedId && auth && card.contributor === auth.username);
+      var shareActions = '';
+      if (isCustom && !card.sharedId) {
+        shareActions = '<div class="btn-row"><button type="button" class="btn primary" id="dShare">分享美好到社区大厅</button></div>'
+          + '<p class="section-note">分享后这张卡片会出现在社区大厅，并写明贡献者是你的昵称；别人实现了它，还会收到站内消息告诉你。</p>';
+      } else if (isOwnShared) {
+        shareActions = '<div class="btn-row"><button type="button" class="btn danger" id="dWithdraw">撤回分享</button></div>'
+          + '<p class="section-note">这张卡片已分享到社区大厅，贡献者写的是你的昵称。撤回后大厅里就看不到了，你的小墙上还保留。</p>';
+      }
+      var photoActions = isCustom
+        ? shareActions
+          + '<div class="btn-row">'
+          + '<button type="button" class="btn" id="dSearchPhoto">换一张搜索配图</button>'
+          + '<button type="button" class="btn" id="dAiPhoto">AI 生成配图</button>'
+          + '</div>'
+          + '<p class="section-note">配图默认按主题搜索真实照片（公开图片接口 Wikimedia Commons / Openverse，无需 key，署名在上方），搜不到回退站内照片池；只有你点「AI 生成配图」时才调用生图模型（消耗你自己的额度，风格在粘土风与卡通风之间随机）。</p>'
+          + '<div class="msg err" id="dPhotoMsg" hidden></div>'
+        : '';
+      currentDetailId = card.id;
       openSheet(card.title,
-        '<img class="hero" src="' + PHOTOS[card.photo] + '" alt="' + esc(card.alt || card.title) + '">'
+        '<img class="hero" src="' + esc(cardImageSrc(card)) + '" data-photo-key="' + esc(card.photo) + '" alt="' + esc(card.alt || card.title) + '" referrerpolicy="no-referrer">'
         + (card.note ? '<p class="big-note font-display">' + esc(card.note) + '</p>' : '')
         + memory
         + '<p class="meta-line">' + esc(card.category)
         + (card.fromAi ? ' · AI 想的美好' : '')
         + (dream ? ' · 在梦想成真区' : isPinned ? ' · 在你的小墙上' : ' · 在社区大厅')
-        + (card.source ? ' · <a href="' + esc(card.source) + '" target="_blank" rel="noopener noreferrer">照片来源</a>' : '')
         + '</p>'
+        + creditLine
+        + (card.contributor
+            ? '<p class="meta-line">贡献者：' + esc(card.contributor)
+              + (card.createdAt ? ' · 分享于 ' + esc(fmtDate(String(card.createdAt).slice(0, 10)) || String(card.createdAt).slice(0, 10)) : '')
+              + '</p>'
+            : '')
         + '<div class="btn-row">' + buttons
         + '<button type="button" class="btn" id="dCopy">复制这句话</button>'
-        + '</div>');
+        + '</div>'
+        + photoActions);
       var pinBtn = $('dPin');
       if (pinBtn) pinBtn.addEventListener('click', function () {
         if (pinned[card.id]) { delete pinned[card.id]; toast('从小墙上取下来了。'); }
@@ -671,6 +795,24 @@
           navigator.clipboard.writeText(text).then(function () { toast('复制好了。'); }, function () { toast('没能复制，手动选一下吧。'); });
         } else toast('这个浏览器不支持一键复制。');
       });
+      var searchBtn = $('dSearchPhoto');
+      if (searchBtn) searchBtn.addEventListener('click', function () {
+        searchBtn.disabled = true; searchBtn.textContent = '正在搜索照片…';
+        applySearchPhoto(card, card.imageQuery || card.title, true).then(function (ok) {
+          if (ok) { toast('换上搜索到的照片了。'); if (currentDetailId === card.id) openDetail(card.id); }
+          else {
+            var m = $('dPhotoMsg');
+            if (m) { m.textContent = '这次没搜到合适的真实照片，先保留现在的配图。可以再试一次，或点「AI 生成配图」。'; m.hidden = false; }
+            searchBtn.disabled = false; searchBtn.textContent = '换一张搜索配图';
+          }
+        });
+      });
+      var aiPhotoBtn = $('dAiPhoto');
+      if (aiPhotoBtn) aiPhotoBtn.addEventListener('click', function () { openAiPhotoSheet(card); });
+      var shareBtn = $('dShare');
+      if (shareBtn) shareBtn.addEventListener('click', function () { openShareSheet(card); });
+      var withdrawBtn = $('dWithdraw');
+      if (withdrawBtn) withdrawBtn.addEventListener('click', function () { withdrawShare(card); });
     }
 
     /* 梦想成真：填日期 + 一句话回忆，从小墙搬进梦想成真区 */
@@ -685,15 +827,32 @@
         + '<label class="field">实现的那一天<input type="date" id="dreamDate" value="' + esc(existing && existing.date ? existing.date : today) + '"></label>'
         + '<label class="field">一句话回忆<span class="hint">那一刻是什么样的？画面、声音、味道，或者和谁在一起。</span>'
         + '<textarea id="dreamNote" rows="3" maxlength="120" placeholder="比如：风很大，极光像一条慢慢流动的河。">' + esc(existing ? existing.note : '') + '</textarea></label>'
+        + (card.contributor && (!auth || card.contributor !== auth.username)
+            ? (auth
+                ? '<div class="toggle-row"><button type="button" class="toggle-btn" id="dreamNotify" aria-pressed="true">已开启</button>'
+                  + '<span>通知分享者 ' + esc(card.contributor) + '，并附上这句话（关掉则只通知标题和日期）</span></div>'
+                : '<p class="section-note">这件美好是 ' + esc(card.contributor) + ' 分享的。登录后实现它，就能通知分享者；现在先记下来也不耽误。</p>')
+            : '')
         + '<div class="msg err" id="dreamErr" hidden></div>'
         + '<div class="btn-row"><button type="button" class="btn primary" id="dreamSave">' + (existing ? '保存修改' : '搬进梦想成真') + '</button></div>');
+      var notifyToggle = $('dreamNotify');
+      if (notifyToggle) notifyToggle.addEventListener('click', function () {
+        var on = notifyToggle.getAttribute('aria-pressed') !== 'true';
+        notifyToggle.setAttribute('aria-pressed', String(on));
+        notifyToggle.textContent = on ? '已开启' : '已关闭';
+      });
       $('dreamSave').addEventListener('click', function () {
         var date = $('dreamDate').value;
         if (!date) {
           var m = $('dreamErr'); m.textContent = '选一个实现的那一天吧。'; m.hidden = false; return;
         }
-        lived[card.id] = { date: date, note: $('dreamNote').value.trim() };
+        var dreamNote = $('dreamNote').value.trim();
+        lived[card.id] = { date: date, note: dreamNote };
         delete pinned[card.id];
+        if (!existing && card.contributor && auth && card.contributor !== auth.username) {
+          notifyContributor(card, date, dreamNote,
+            !notifyToggle || notifyToggle.getAttribute('aria-pressed') === 'true');
+        }
         saveState();
         tab = 'dream'; filter = '全部';
         renderChips(); renderWall(); refreshHandPins();
@@ -713,7 +872,7 @@
       lastDrawId = card.id;
       var isPinned = !!pinned[card.id];
       openSheet('今天抽到这一张',
-        '<img class="hero" src="' + PHOTOS[card.photo] + '" alt="' + esc(card.alt || card.title) + '">'
+        '<img class="hero" src="' + esc(cardImageSrc(card)) + '" data-photo-key="' + esc(card.photo) + '" alt="' + esc(card.alt || card.title) + '" referrerpolicy="no-referrer">'
         + '<p class="big-note font-display">' + esc(card.title) + '</p>'
         + (card.note ? '<p class="meta-line">' + esc(card.note) + '</p>' : '')
         + '<div class="btn-row">'
@@ -728,23 +887,115 @@
     }
     $('drawBtn').addEventListener('click', drawOne);
 
-    /* ---------- LLM 配置（key 只存在访客自己的浏览器本地） ---------- */
+    /* ---------- LLM 配置（注册登录后才出现，并保留） ----------
+       provider / Base URL / 模型名 / 生图模型名：随个人数据同步到账号（见 serializeState），
+       换设备登录自动恢复。API key：出于安全只保留在当前浏览器本地，刷新、退出再登录
+       都不丢（除非用户点「清除 key」或清浏览器数据），绝不进入云端同步数据。 */
     var LS_KEY = 'meihao-llm-config-v1';
-    function loadConfig() {
+    /* key 按账号隔离存储在浏览器本地：{ keys: { 用户名: key } }。
+       登出不删除（同账号下次登录自动恢复），但登出状态下不可见、不可用；
+       同一浏览器换另一个账号登录，绝看不到也用不到前一个账号的 key。 */
+    function readKeyStore() {
       try {
         var raw = localStorage.getItem(LS_KEY);
-        if (!raw) return null;
+        if (!raw) return { keys: {}, imageKeys: {} };
         var c = JSON.parse(raw);
-        if (c && c.apiKey && c.baseUrl && c.model) return c;
+        if (c && c.keys && typeof c.keys === 'object') {
+          return { keys: c.keys, imageKeys: (c.imageKeys && typeof c.imageKeys === 'object') ? c.imageKeys : {} };
+        }
+        if (c && c.apiKey) {
+          /* 旧格式迁移：记了主人的归主人；没记主人的先放待认领区，首个登录账号认领 */
+          var keys = {};
+          keys[c.owner ? String(c.owner) : '__legacy__'] = String(c.apiKey);
+          return { keys: keys, imageKeys: {}, legacyProfile: c };
+        }
       } catch (e) { /* 本地存储不可用时当作未配置 */ }
-      return null;
+      return { keys: {}, imageKeys: {} };
+    }
+    function writeKeyStore(store) {
+      try { localStorage.setItem(LS_KEY, JSON.stringify({ keys: store.keys, imageKeys: store.imageKeys || {} })); } catch (e) { /* 忽略 */ }
+    }
+    function localImageApiKey() {
+      if (!auth) return '';
+      var store = readKeyStore();
+      return store.imageKeys[auth.username] ? String(store.imageKeys[auth.username]) : '';
+    }
+    /* 旧版本地配置迁移：把 provider/接口/模型搬进可同步的 llmProfile，key 留本地 */
+    function migrateLegacyConfig() {
+      var store = readKeyStore();
+      if (store.legacyProfile && !llmProfile) {
+        llmProfile = sanitizeLlmProfile(store.legacyProfile);
+        if (llmProfile) {
+          try { localStorage.setItem(LS_STATE, JSON.stringify(serializeState())); } catch (e) { /* 忽略 */ }
+        }
+      }
+      if (store.legacyProfile) writeKeyStore(store);
+    }
+    function localApiKey() {
+      if (!auth) return '';   /* 登出状态下 key 不可见、不可用 */
+      var store = readKeyStore();
+      if (store.keys[auth.username]) return String(store.keys[auth.username]);
+      if (store.keys.__legacy__) {
+        /* 旧配置待认领：首个登录的账号认领并转入自己的命名空间 */
+        store.keys[auth.username] = store.keys.__legacy__;
+        delete store.keys.__legacy__;
+        writeKeyStore(store);
+        return String(store.keys[auth.username]);
+      }
+      return '';
+    }
+    function loadConfig() {
+      if (!auth || !llmProfile) return null;
+      var key = localApiKey();
+      if (!key) return null;
+      return {
+        provider: llmProfile.provider, baseUrl: llmProfile.baseUrl,
+        model: llmProfile.model, imageModel: llmProfile.imageModel || '', apiKey: key
+      };
+    }
+    /* 生图配置：默认跟随文本配置（复用 provider/Base URL/key，只填生图模型名）；
+       独立配置时用单独的 provider/Base URL/key（key 同样按账号隔离存本地）。 */
+    function loadImageConfig() {
+      if (!auth || !llmProfile || !llmProfile.imageModel) return null;
+      if (llmProfile.imageMode === 'independent') {
+        var ikey = localImageApiKey();
+        if (!llmProfile.imageBaseUrl || !ikey) return null;
+        return { provider: llmProfile.imageProvider || 'custom', baseUrl: llmProfile.imageBaseUrl,
+          model: llmProfile.imageModel, imageModel: llmProfile.imageModel, apiKey: ikey, independent: true };
+      }
+      var key = localApiKey();
+      if (!key) return null;
+      return { provider: llmProfile.provider, baseUrl: llmProfile.baseUrl,
+        model: llmProfile.imageModel, imageModel: llmProfile.imageModel, apiKey: key, independent: false };
     }
     function saveConfig(c) {
-      try { localStorage.setItem(LS_KEY, JSON.stringify(c)); } catch (e) { /* 忽略 */ }
+      llmProfile = sanitizeLlmProfile({
+        provider: c.provider, baseUrl: c.baseUrl, model: c.model,
+        imageModel: c.imageModel || '',
+        imageMode: c.imageMode, imageProvider: c.imageProvider, imageBaseUrl: c.imageBaseUrl,
+        updatedAt: Date.now()
+      });
+      if (auth) {
+        var store = readKeyStore();
+        store.keys[auth.username] = c.apiKey;
+        delete store.keys.__legacy__;
+        if (c.imageMode === 'independent') {
+          if (c.imageApiKey) store.imageKeys[auth.username] = c.imageApiKey;
+        }
+        writeKeyStore(store);
+        try { localStorage.setItem('meihao-llm-profile-owner', auth.username); } catch (e) { /* 忽略 */ }
+      }
+      saveState();   /* 配置（不含 key）进个人数据并同步到账号 */
       updateLlmBtn();
     }
     function clearConfig() {
-      try { localStorage.removeItem(LS_KEY); } catch (e) { /* 忽略 */ }
+      /* 只清当前账号在这台设备上的 key；provider/模型配置保留，之后重新贴 key 即可 */
+      if (auth) {
+        var store = readKeyStore();
+        delete store.keys[auth.username];
+        delete store.imageKeys[auth.username];
+        writeKeyStore(store);
+      }
       updateLlmBtn();
     }
     function providerById(id) {
@@ -752,16 +1003,34 @@
       return PROVIDERS[0];
     }
     function updateLlmBtn() {
+      var btn = $('llmBtn');
+      if (!auth) {
+        /* 登出后入口立即消失，页面上不残留任何已配置状态或 key 痕迹 */
+        btn.hidden = true;
+        $('llmDot').className = 'dot';
+        $('llmBtnText').textContent = 'LLM 配置';
+        return;
+      }
+      btn.hidden = false;
       var c = loadConfig();
       $('llmDot').className = 'dot' + (c ? ' on' : '');
-      $('llmBtnText').textContent = c ? 'LLM 已配置 · ' + providerById(c.provider).name.split('（')[0] : 'LLM 配置';
+      $('llmBtnText').textContent = c
+        ? 'LLM 已配置 · ' + providerById(c.provider).name.split('（')[0]
+        : (llmProfile ? 'LLM 配置 · 待贴 key' : 'LLM 配置');
     }
 
     function openLlmSheet(afterSave) {
-      var saved = loadConfig();
-      var current = saved ? saved.provider : 'deepseek';
-      var html = '<p class="section-note" style="margin-top:0">选一家模型服务商，贴上你自己的 API key，就能让 AI 想新的美好、把你的一句话做成卡片。没配置也没关系，浏览、筛选、随机抽卡都不受影响。</p>'
-        + '<div class="provider-list" id="providerList" role="group" aria-label="选择模型服务商">'
+      if (!auth) { openAuthGate(null); return; }
+      var savedProfile = llmProfile;
+      var savedKey = localApiKey();
+      var savedImageKey = localImageApiKey();
+      var current = savedProfile ? savedProfile.provider : 'deepseek';
+      var imageMode = savedProfile && savedProfile.imageMode === 'independent' ? 'independent' : 'follow';
+      var imageCurrent = savedProfile && savedProfile.imageProvider ? savedProfile.imageProvider : 'glm';
+      var html = '<p class="section-note" style="margin-top:0">文本模型和生图模型可以独立配置，但默认简化：生图默认「跟随文本配置」，复用同一家服务商、接口和 key，你只需填生图模型名。配置会保留并随账号同步；没配置也没关系，浏览、筛选、随机抽卡都不受影响。</p>'
+        + '<h3 class="font-display" style="margin:1.2rem 0 0;font-size:1.05rem">文本模型</h3>'
+        + '<p class="section-note">用来想新的美好、把一句话做成卡片。</p>'
+        + '<div class="provider-list" id="providerList" role="group" aria-label="选择文本模型服务商">'
         + PROVIDERS.map(function (p) {
             return '<button type="button" class="provider" data-provider="' + p.id + '" aria-pressed="' + (p.id === current) + '">'
               + '<span class="name">' + esc(p.name) + '</span>'
@@ -771,21 +1040,49 @@
         + '<div class="guide" id="providerGuide"></div>'
         + '<label class="field">Base URL<span class="hint">OpenAI 兼容接口地址，预置的一般不用改；自定义时填你自己的。</span>'
         + '<input type="url" id="cfgBase" autocomplete="off" spellcheck="false" placeholder="https://…/v1"></label>'
-        + '<label class="field">模型名<span class="hint">可以改成你账号里能用的其它模型。</span>'
+        + '<label class="field">文本模型名<span class="hint">可以改成你账号里能用的其它模型。</span>'
         + '<input type="text" id="cfgModel" autocomplete="off" spellcheck="false" placeholder="模型名"></label>'
-        + '<label class="field">API key<span class="hint">只保存在你这台设备的浏览器本地，绝不上传到本站或作者处；请求由你的浏览器直连你选的服务商。</span>'
+        + '<label class="field">API key<span class="hint">只保存在你这台设备的浏览器本地（按账号隔离），绝不上传到本站或作者处；请求由你的浏览器直连你选的服务商。</span>'
         + '<span class="key-row"><input type="password" id="cfgKey" autocomplete="off" spellcheck="false" placeholder="粘贴你的 API key">'
         + '<button type="button" id="keyToggle" aria-label="显示或隐藏 API key">显示</button></span></label>'
-        + '<div class="privacy"><strong>关于你的 key：</strong>key 只写进你浏览器自己的本地存储（localStorage），不会随账号同步到云端，只有在你点 AI 功能时，才由你的浏览器直接发给你选的服务商。换设备或清浏览器数据后需要重新填写；随时可以点下面的「清除 key」删掉它。不要把 key 发给任何人。</div>'
+        + '<h3 class="font-display" style="margin:1.6rem 0 0;font-size:1.05rem">生图模型（可选）</h3>'
+        + '<p class="section-note">配图怎么来：新卡片默认按主题搜索真实照片（公开图片接口 Wikimedia Commons / Openverse，无需 key，署名保留在卡片详情里），搜不到就回退站内照片池。只有你主动点「AI 生成配图」时，才会调用这里的生图模型花额度，风格在粘土风与卡通风之间随机。</p>'
+        + '<div class="toggle-row" role="group" aria-label="生图配置方式">'
+        + '<button type="button" class="toggle-btn" id="imgModeFollow" aria-pressed="' + (imageMode === 'follow') + '">跟随文本配置</button>'
+        + '<button type="button" class="toggle-btn" id="imgModeIndependent" aria-pressed="' + (imageMode === 'independent') + '">独立配置</button>'
+        + '<span id="imgModeNote"></span></div>'
+        + '<div id="imgIndependent" hidden>'
+        + '<label class="field">生图服务商<select id="cfgImageProvider">'
+        + PROVIDERS.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('')
+        + '</select></label>'
+        + '<label class="field">生图 Base URL<input type="url" id="cfgImageBase" autocomplete="off" spellcheck="false" placeholder="https://…/v1"></label>'
+        + '<label class="field">生图 API key<span class="hint">同样只保存在这台设备的浏览器本地（按账号隔离），绝不随账号同步。</span>'
+        + '<span class="key-row"><input type="password" id="cfgImageKey" autocomplete="off" spellcheck="false" placeholder="粘贴生图服务的 API key">'
+        + '<button type="button" id="imageKeyToggle" aria-label="显示或隐藏生图 API key">显示</button></span></label>'
+        + '</div>'
+        + '<label class="field">生图模型名<span class="hint" id="imageModelHint"></span>'
+        + '<input type="text" id="cfgImageModel" autocomplete="off" spellcheck="false" placeholder="可空着，需要 AI 配图时再填"></label>'
+        + '<div class="privacy"><strong>配置怎么保留：</strong>服务商、Base URL、模型名和生图模型名（文本与生图两套）会随你的账号同步，换设备登录自动恢复，只需重新贴一次 key。<strong>API key 只保留在这台设备的浏览器本地</strong>（按账号隔离，刷新、退出再登录都不丢，登出后不可见也不可用），绝不随账号同步到云端；只有在你点 AI 功能时，才由你的浏览器直接发给你选的服务商。随时可以点下面的「清除 key」删掉它。不要把 key 发给任何人。</div>'
         + '<div class="msg err" id="cfgMsg" hidden></div>'
         + '<div class="btn-row">'
         + '<button type="button" class="btn primary" id="cfgSave">保存配置</button>'
         + '<button type="button" class="btn" id="cfgTest">测试连接</button>'
-        + (saved ? '<button type="button" class="btn danger" id="cfgClear">清除 key</button>' : '')
+        + ((savedKey || savedImageKey) ? '<button type="button" class="btn danger" id="cfgClear">清除 key</button>' : '')
         + '</div>'
-        + '<p class="section-note">「测试连接」会向服务商发一条极短的请求，消耗极少量额度，用来确认 key 和模型名没填错。</p>';
+        + '<p class="section-note">「测试连接」会向文本模型服务商发一条极短的请求，消耗极少量额度，用来确认 key 和模型名没填错。</p>';
       openSheet('LLM 配置 · 自带 key 玩 AI', html);
 
+      function refreshImageHint() {
+        var p = providerById(imageMode === 'independent' ? imageCurrent : current);
+        $('imageModelHint').textContent = (p.imageHint || '')
+          + ' 走 /images/generations 接口；不填也不影响默认的搜索配图。';
+        $('imgModeNote').textContent = imageMode === 'follow'
+          ? '复用文本的服务商、接口和 key，只需填生图模型名。'
+          : '生图单独选服务商、接口和 key，比如文本用 DeepSeek、生图用智谱。';
+        $('imgIndependent').hidden = imageMode !== 'independent';
+        $('imgModeFollow').setAttribute('aria-pressed', String(imageMode === 'follow'));
+        $('imgModeIndependent').setAttribute('aria-pressed', String(imageMode === 'independent'));
+      }
       function applyProvider(id, keepValues) {
         current = id;
         var p = providerById(id);
@@ -796,33 +1093,73 @@
         if (!keepValues) {
           $('cfgBase').value = p.baseUrl;
           $('cfgModel').value = p.model;
+          if (imageMode === 'follow') $('cfgImageModel').value = p.imageModel || '';
         }
+        refreshImageHint();
+      }
+      function applyImageProvider(id, keepValues) {
+        imageCurrent = id;
+        var p = providerById(id);
+        $('cfgImageProvider').value = id;
+        if (!keepValues) {
+          $('cfgImageBase').value = p.baseUrl;
+          $('cfgImageModel').value = p.imageModel || '';
+        }
+        refreshImageHint();
       }
       document.querySelectorAll('#providerList .provider').forEach(function (b) {
         b.addEventListener('click', function () { applyProvider(b.getAttribute('data-provider'), false); });
       });
-      if (saved) {
-        applyProvider(saved.provider, true);
-        $('cfgBase').value = saved.baseUrl;
-        $('cfgModel').value = saved.model;
-        $('cfgKey').value = saved.apiKey;
+      $('cfgImageProvider').addEventListener('change', function () { applyImageProvider(this.value, false); });
+      $('imgModeFollow').addEventListener('click', function () {
+        imageMode = 'follow';
+        var p = providerById(current);
+        if (!$('cfgImageModel').value.trim()) $('cfgImageModel').value = p.imageModel || '';
+        refreshImageHint();
+      });
+      $('imgModeIndependent').addEventListener('click', function () {
+        imageMode = 'independent';
+        if (!$('cfgImageModel').value.trim()) $('cfgImageModel').value = providerById(imageCurrent).imageModel || '';
+        refreshImageHint();
+      });
+      if (savedProfile) {
+        applyProvider(savedProfile.provider, true);
+        $('cfgBase').value = savedProfile.baseUrl;
+        $('cfgModel').value = savedProfile.model;
+        $('cfgKey').value = savedKey;
+        applyImageProvider(imageCurrent, true);
+        $('cfgImageBase').value = savedProfile.imageBaseUrl || providerById(imageCurrent).baseUrl;
+        $('cfgImageKey').value = savedImageKey;
+        $('cfgImageModel').value = savedProfile.imageModel || '';
       } else {
         applyProvider(current, false);
+        applyImageProvider(imageCurrent, false);
+        if (imageMode === 'follow') $('cfgImageModel').value = providerById(current).imageModel || '';
       }
+      refreshImageHint();
 
-      $('keyToggle').addEventListener('click', function () {
-        var input = $('cfgKey');
-        var show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        $('keyToggle').textContent = show ? '隐藏' : '显示';
-      });
+      function bindKeyToggle(btnId, inputId) {
+        $(btnId).addEventListener('click', function () {
+          var input = $(inputId);
+          var show = input.type === 'password';
+          input.type = show ? 'text' : 'password';
+          $(btnId).textContent = show ? '隐藏' : '显示';
+        });
+      }
+      bindKeyToggle('keyToggle', 'cfgKey');
+      bindKeyToggle('imageKeyToggle', 'cfgImageKey');
 
       function readForm() {
         return {
           provider: current,
           baseUrl: $('cfgBase').value.trim().replace(/\/+$/, ''),
           model: $('cfgModel').value.trim(),
-          apiKey: $('cfgKey').value.trim()
+          apiKey: $('cfgKey').value.trim(),
+          imageMode: imageMode,
+          imageProvider: imageCurrent,
+          imageBaseUrl: $('cfgImageBase').value.trim().replace(/\/+$/, ''),
+          imageModel: $('cfgImageModel').value.trim(),
+          imageApiKey: $('cfgImageKey').value.trim()
         };
       }
       function showMsg(text, ok) {
@@ -830,11 +1167,19 @@
         m.textContent = text; m.hidden = false;
         m.className = 'msg ' + (ok ? 'ok' : 'err');
       }
+      function validBase(base) {
+        return /^https:\/\//.test(base) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(base);
+      }
       function validate(c) {
-        if (!c.baseUrl) return 'Base URL 还没填。';
-        if (!/^https:\/\//.test(c.baseUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(c.baseUrl)) return '为了保护你的 key，Base URL 要以 https:// 开头（本机 localhost 除外）。';
-        if (!c.model) return '模型名还没填。';
+        if (!c.baseUrl) return '文本模型的 Base URL 还没填。';
+        if (!validBase(c.baseUrl)) return '为了保护你的 key，Base URL 要以 https:// 开头（本机 localhost 除外）。';
+        if (!c.model) return '文本模型名还没填。';
         if (!c.apiKey) return 'API key 还没贴。没有的话，点上面「去注册 / 获取 API key」去领一个。';
+        if (c.imageMode === 'independent' && c.imageModel) {
+          if (!c.imageBaseUrl) return '生图独立配置还差 Base URL；或者把生图模型名清空，先只用搜索配图。';
+          if (!validBase(c.imageBaseUrl)) return '生图 Base URL 要以 https:// 开头（本机 localhost 除外）。';
+          if (!c.imageApiKey) return '生图独立配置还差生图 API key；或者切回「跟随文本配置」。';
+        }
         return '';
       }
 
@@ -843,14 +1188,15 @@
         var err = validate(c);
         if (err) { showMsg(err, false); return; }
         saveConfig(c);
-        toast('配置保存好了，key 只在这台设备上。');
+        toast('配置保存好了，会随账号同步；key 只留在这台设备上。');
         if (afterSave) afterSave(); else closeSheet();
       });
       var clearBtn = $('cfgClear');
       if (clearBtn) clearBtn.addEventListener('click', function () {
         clearConfig();
         $('cfgKey').value = '';
-        showMsg('key 已从这台设备清除。AI 功能会暂停，浏览和抽卡照常可用。', true);
+        $('cfgImageKey').value = '';
+        showMsg('key 已从这台设备清除（文本与生图都清了），服务商和模型配置还保留着。重新贴上 key 就能继续用 AI；浏览和抽卡照常可用。', true);
         toast('key 已清除。');
       });
       $('cfgTest').addEventListener('click', function () {
@@ -939,24 +1285,287 @@
         note: String(raw.note || '').trim().slice(0, 90),
         category: category,
         alt: title,
-        fromAi: !!fromAi
+        fromAi: !!fromAi,
+        imageUrl: '', source: '', imageCredit: '', imageKind: 'pool', imageStyle: '',
+        imageQuery: String(raw.imageQuery || raw.image_query || '').trim().slice(0, 80),
+        sharedId: '', contributor: '', createdAt: ''
       };
     }
 
-    var PHOTO_HINT = 'photo 只能从这些站内照片里选最贴主题的一个：' + PHOTO_KEYS.join('、') + '。';
+    var PHOTO_HINT = 'photo 只能从这些站内照片里选最贴主题的一个（搜索配图失败时的兜底）：' + PHOTO_KEYS.join('、') + '。imageQuery 是给照片搜索用的英文关键词，2-4 个词，要具体到画面主体，例如 "ginkgo avenue autumn"。';
     var CARD_RULES = '每件美好要具体、有画面感、是普通人有机会真的去体验的事；title 不超过 16 个字；note 是一句有感官细节的话，不超过 36 个字；category 只能是：' + CATEGORIES.join('、') + '。' + PHOTO_HINT;
 
+    /* 游客点 AI 功能：引导先注册/登录；后端不可用时友好降级，不死锁 */
+    function openAuthGate(next) {
+      pendingAuthAction = next || null;
+      openSheet('注册后就能用 AI 了',
+        '<p class="big-note font-display">LLM 配置在注册登录后出现</p>'
+        + '<p class="meta-line">注册后，顶部会出现「LLM 配置」：选一家国产模型服务商（DeepSeek、通义千问、智谱、Kimi、豆包、MiniMax、硅基流动都可以），贴上你自己的 API key，AI 就能想新的美好、把一句话做成卡片。配置会随账号保留，key 只留在这台设备的浏览器本地。</p>'
+        + '<p class="meta-line">不注册也能完整逛：浏览、筛选、「随机来 6 个美好」、「今天抽一张」、贴小墙、梦想成真和自己做卡片都能直接玩。</p>'
+        + '<div class="msg err" id="gateMsg" hidden></div>'
+        + '<div class="btn-row"><button type="button" class="btn primary" id="gateRegister">注册</button>'
+        + '<button type="button" class="btn" id="gateLogin">登录</button>'
+        + '<button type="button" class="btn" id="gateManual">先自己做一张</button></div>');
+      $('gateRegister').addEventListener('click', function () { keepPending = true; openAuthSheet('register'); keepPending = false; });
+      $('gateLogin').addEventListener('click', function () { keepPending = true; openAuthSheet('login'); keepPending = false; });
+      $('gateManual').addEventListener('click', function () { pendingAuthAction = null; openManualSheet(); });
+      /* 探活：注册接口不可用（如预览环境）时直接说明，不让访客白填 */
+      api('/api/me', { auth: false }).then(function () { /* 接口在 */ }, function (e) {
+        if (e && e.unavailable) {
+          var m = $('gateMsg');
+          if (m) { m.textContent = UNAVAILABLE_MSG + 'AI 功能也会在正式网站注册后开启。'; m.hidden = false; }
+          ['gateRegister', 'gateLogin'].forEach(function (id) { var b = $(id); if (b) b.disabled = true; });
+        }
+      });
+    }
+
     function requireConfig(next) {
+      if (!auth) { openAuthGate(function () { requireConfig(next); }); return; }
       var c = loadConfig();
       if (c) { next(c); return; }
-      openSheet('先配一把自己的 key', 
+      openSheet('先配一把自己的 key',
         '<p class="big-note font-display">AI 功能用你自己的 API key</p>'
-        + '<p class="meta-line">这面墙没有服务器，也不内置任何 key。选一家国产模型服务商（DeepSeek、通义千问、智谱、Kimi、豆包、MiniMax、硅基流动都可以），注册后把 key 贴进来，AI 就能想新的美好。key 只存在你自己的浏览器本地，请求由你的浏览器直连服务商。</p>'
+        + '<p class="meta-line">本站不内置任何 key，AI 请求也不经过本站服务器。选一家国产模型服务商（DeepSeek、通义千问、智谱、Kimi、豆包、MiniMax、硅基流动都可以），把 key 贴进来，AI 就能想新的美好。配置随账号保留，key 只留在这台设备的浏览器本地，请求由你的浏览器直连服务商。</p>'
         + '<p class="meta-line">不想配也没关系：浏览、筛选、「随机来 6 个美好」和「今天抽一张」都能直接玩。</p>'
         + '<div class="btn-row"><button type="button" class="btn primary" id="goCfg">去配置 LLM</button>'
         + '<button type="button" class="btn" id="goManual">不用 AI，自己做一张</button></div>');
-      $('goCfg').addEventListener('click', function () { openLlmSheet(function () { next(loadConfig()); }); });
-      $('goManual').addEventListener('click', openManualSheet);
+      $('goCfg').addEventListener('click', function () { openLlmSheet(function () { var cfg = loadConfig(); if (cfg) next(cfg); }); });
+      $('goManual').addEventListener('click', function () { openManualSheet(); });
+    }
+
+    /* ---------- 配图：默认搜索真实照片，必要时才 AI 生成 ----------
+       搜索走无需 key 的公开接口：Wikimedia Commons（CORS 开放，署名在详情里）
+       与 Openverse（CC 许可聚合，匿名额度较低作补充）。搜不到就回退站内照片池。 */
+    function fetchJsonTimeout(url, ms) {
+      var controller = ('AbortController' in window) ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, ms || 7000) : null;
+      return fetch(url, { signal: controller ? controller.signal : undefined, referrerPolicy: 'no-referrer' })
+        .then(function (res) {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        }).catch(function (e) { if (timer) clearTimeout(timer); throw e; });
+    }
+    function stripHtml(t) {
+      /* 外部元数据只当纯文本处理：先文本化去标签，再用 textarea 解码实体，
+         绝不用 innerHTML 解析，避免恶意标记在页面里执行 */
+      var text = String(t || '').replace(/<[^>]*>/g, ' ');
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      return ta.value.replace(/\s+/g, ' ').trim().slice(0, 80);
+    }
+    function searchWikimedia(query) {
+      var url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*'
+        + '&generator=search&gsrnamespace=6&gsrlimit=14'
+        + '&gsrsearch=' + encodeURIComponent(query + ' filetype:bitmap')
+        + '&prop=imageinfo&iiprop=' + encodeURIComponent('url|size|mime|extmetadata')
+        + '&iiurlwidth=900';
+      return fetchJsonTimeout(url, 7000).then(function (data) {
+        var pages = data && data.query && data.query.pages ? Object.keys(data.query.pages).map(function (k) { return data.query.pages[k]; }) : [];
+        pages.sort(function (a, b) { return (a.index || 99) - (b.index || 99); });
+        var bad = /(map|diagram|logo|icon|flag|coat of arms|seal|chart|graph|plan|drawing|illustration|poster|stamp|coin|banknote)/i;
+        for (var i = 0; i < pages.length; i++) {
+          var info = pages[i].imageinfo && pages[i].imageinfo[0];
+          if (!info || !info.thumburl) continue;
+          if (['image/jpeg', 'image/png'].indexOf(info.mime) < 0) continue;
+          if ((info.width || 0) < 700 || (info.height || 0) < 420) continue;
+          var ratio = info.width / info.height;
+          if (ratio < 0.55 || ratio > 2.4) continue;
+          if (bad.test(pages[i].title || '')) continue;
+          var meta = info.extmetadata || {};
+          var artist = stripHtml(meta.Artist && meta.Artist.value);
+          var license = stripHtml(meta.LicenseShortName && meta.LicenseShortName.value);
+          return {
+            imageUrl: info.thumburl,
+            source: info.descriptionurl || '',
+            imageCredit: [artist, license, 'Wikimedia Commons'].filter(Boolean).join(' · ')
+          };
+        }
+        return null;
+      });
+    }
+    function searchOpenverse(query) {
+      var url = 'https://api.openverse.org/v1/images/?page_size=12&license_type=all&filter_dead=false&q='
+        + encodeURIComponent(query);
+      return fetchJsonTimeout(url, 7000).then(function (data) {
+        var results = (data && data.results) || [];
+        for (var i = 0; i < results.length; i++) {
+          var r = results[i];
+          if (!r.url || !/^https:\/\//.test(r.url)) continue;
+          if ((r.width || 0) < 700 || (r.height || 0) < 420) continue;
+          var ratio = r.width / r.height;
+          if (ratio < 0.55 || ratio > 2.4) continue;
+          return {
+            imageUrl: r.url,
+            source: r.foreign_landing_url || '',
+            imageCredit: [r.creator, r.license ? ('CC ' + String(r.license).toUpperCase()) : '', 'Openverse'].filter(Boolean).join(' · ')
+          };
+        }
+        return null;
+      });
+    }
+    function searchPhoto(query) {
+      var q = String(query || '').trim();
+      if (!q) return Promise.resolve(null);
+      return searchWikimedia(q).then(function (hit) {
+        return hit || searchOpenverse(q).catch(function () { return null; });
+      }).catch(function () {
+        return searchOpenverse(q).catch(function () { return null; });
+      });
+    }
+    /* 给卡片搜配图并应用；force 时即使已有图也换一张。返回是否搜到。 */
+    function applySearchPhoto(card, query, force) {
+      if (!force && card.imageUrl) return Promise.resolve(true);
+      return searchPhoto(query || card.imageQuery || card.title).then(function (hit) {
+        if (!hit) return false;
+        card.imageUrl = hit.imageUrl;
+        card.source = hit.source;
+        card.imageCredit = hit.imageCredit;
+        card.imageKind = 'search';
+        card.imageStyle = '';
+        saveState(); renderWall(); refreshHandPins();
+        if (currentDetailId === card.id && !$('sheetOverlay').hidden) openDetail(card.id);
+        return true;
+      }).catch(function () { return false; });
+    }
+
+    /* ---------- AI 生成配图（用户主动点才调用，不默认花额度） ---------- */
+    var IMAGE_STYLES = [
+      { name: '粘土风', prompt: 'handmade clay diorama style, soft matte clay textures, miniature scene, warm gentle light, no text' },
+      { name: '卡通风', prompt: 'warm flat cartoon illustration style, soft colors, gentle shapes, storybook feeling, no text' }
+    ];
+    function compressDataUrl(dataUrl, maxSide, quality) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var scale = Math.min(1, (maxSide || 800) / Math.max(img.width, img.height));
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality || 0.78));
+          } catch (e) { resolve(dataUrl); }
+        };
+        img.onerror = function () { resolve(dataUrl); };
+        img.src = dataUrl;
+      });
+    }
+    function callImageGen(config, card, style) {
+      var url = config.baseUrl.replace(/\/+$/, '') + '/images/generations';
+      var prompt = 'A scene about: ' + card.title + (card.note ? '. ' + card.note : '')
+        + '. ' + style.prompt + '. Square composition, no words, no watermark.';
+      function attempt(body) {
+        var controller = ('AbortController' in window) ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, 120000) : null;
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + config.apiKey },
+          body: JSON.stringify(body),
+          signal: controller ? controller.signal : undefined
+        }).then(function (res) {
+          if (timer) clearTimeout(timer);
+          return res.text().then(function (text) {
+            var data = null;
+            try { data = JSON.parse(text); } catch (e) { /* 非 JSON */ }
+            if (!res.ok) {
+              var pText = data && data.error ? (data.error.message || data.error.code || '') : '';
+              var err = new Error(friendlyError(res.status, pText));
+              err.status = res.status;
+              throw err;
+            }
+            var items = data && (data.data || data.images);
+            var item = items && items[0];
+            if (!item || (!item.b64_json && !item.url)) throw new Error('生图服务返回了空结果，再试一次。');
+            return item;
+          });
+        }).catch(function (e) {
+          if (timer) clearTimeout(timer);
+          if (e && e.name === 'AbortError') throw new Error('生图等了很久没回应，可能是服务商繁忙，再试一次。');
+          if (e instanceof TypeError) throw new Error('浏览器没能直连这家生图接口，常见原因是接口不允许网页跨域直连（CORS 被拦截）或 Base URL 填错了。可以换一家支持浏览器直连的服务商，或先用搜索配图。');
+          throw e;
+        });
+      }
+      return attempt({ model: config.imageModel, prompt: prompt, n: 1, size: '1024x1024', image_size: '1024x1024', response_format: 'b64_json' })
+        .catch(function (e) {
+          /* 各家参数略有差异（硅基流动用 image_size、有的不接受 response_format），
+             参数被拒时依次退到更简的参数组合再试 */
+          if (e && (e.status === 400 || e.status === 422)) {
+            return attempt({ model: config.imageModel, prompt: prompt, image_size: '1024x1024' })
+              .catch(function (e2) {
+                if (e2 && (e2.status === 400 || e2.status === 422)) {
+                  return attempt({ model: config.imageModel, prompt: prompt, n: 1 });
+                }
+                throw e2;
+              });
+          }
+          throw e;
+        })
+        .then(function (item) {
+          if (item.b64_json) return compressDataUrl('data:image/png;base64,' + item.b64_json, 800, 0.78);
+          /* 返回 URL 时尽量下载压缩成本地 data URI，避免链接过期；跨域下载不了就存 URL */
+          return fetch(item.url, { referrerPolicy: 'no-referrer' }).then(function (res) {
+            if (!res.ok) throw new Error('download failed');
+            return res.blob();
+          }).then(function (blob) {
+            return new Promise(function (resolve, reject) {
+              var reader = new FileReader();
+              reader.onload = function () { resolve(String(reader.result)); };
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+          }).then(function (dataUrl) {
+            return compressDataUrl(dataUrl, 800, 0.78);
+          }).catch(function () { return item.url; });
+        })
+        .then(function (imageUrl) {
+          if (imageUrl && imageUrl.length > 420000) return compressDataUrl(imageUrl, 640, 0.65);
+          return imageUrl;
+        });
+    }
+    function openAiPhotoSheet(card) {
+      if (!auth) { openAuthGate(function () { openAiPhotoSheet(card); }); return; }
+      var config = loadImageConfig();
+      if (!config) {
+        openSheet('还差一个生图模型名',
+          '<p class="big-note font-display">AI 生成配图需要先配生图模型</p>'
+          + '<p class="meta-line">卡片默认用搜索到的真实照片配图（公开图片接口 Wikimedia Commons / Openverse，无需 key），搜不到回退站内照片池，不花额度。只有你主动点「AI 生成配图」时，才会调用生图模型（走 /images/generations）。你现在的生图配置还不完整（缺生图模型名，或独立配置缺接口/key），所以没法生成。</p>'
+          + '<p class="meta-line">去「LLM 配置」的生图区补上：默认跟随文本配置只需填生图模型名（例如智谱 cogview-3-flash、硅基流动 Kwai-Kolors/Kolors）；文本服务商没有生图（如 DeepSeek、Kimi）就切到「独立配置」单独选一家。不想配也没关系，继续用搜索配图就好。</p>'
+          + '<div class="btn-row"><button type="button" class="btn primary" id="goCfgImage">去填生图模型</button>'
+          + '<button type="button" class="btn" id="backDetail">回到卡片</button></div>');
+        $('goCfgImage').addEventListener('click', function () { openLlmSheet(function () { openAiPhotoSheet(card); }); });
+        $('backDetail').addEventListener('click', function () { openDetail(card.id); });
+        return;
+      }
+      var style = IMAGE_STYLES[Math.floor(Math.random() * IMAGE_STYLES.length)];
+      openSheet('AI 生成配图',
+        '<p class="big-note font-display">这次随机到：' + esc(style.name) + '</p>'
+        + '<p class="meta-line">将用你的生图模型「' + esc(config.imageModel) + '」（' + esc(providerById(config.provider).name) + (config.independent ? '，独立配置' : '，跟随文本配置') + '）为「' + esc(card.title) + '」画一张' + esc(style.name) + '配图，会消耗你自己的生图额度。搜索配图是默认且免费的，不想花额度就取消，回去点「换一张搜索配图」。</p>'
+        + '<div class="msg err" id="aiPhotoMsg" hidden></div>'
+        + '<div class="btn-row"><button type="button" class="btn primary" id="aiPhotoGo">开始生成（' + esc(style.name) + '）</button>'
+        + '<button type="button" class="btn" id="aiPhotoCancel">取消</button></div>');
+      $('aiPhotoCancel').addEventListener('click', function () { openDetail(card.id); });
+      $('aiPhotoGo').addEventListener('click', function () {
+        var btn = $('aiPhotoGo');
+        btn.disabled = true; btn.textContent = '正在画（' + style.name + '）…';
+        callImageGen(config, card, style).then(function (imageUrl) {
+          card.imageUrl = imageUrl;
+          card.source = '';
+          card.imageCredit = '';
+          card.imageKind = 'ai';
+          card.imageStyle = style.name;
+          saveState(); renderWall(); refreshHandPins();
+          toast('AI 配图画好了，这次是' + style.name + '。');
+          openDetail(card.id);
+        }).catch(function (e) {
+          var m = $('aiPhotoMsg');
+          var hint = (e && e.status === 404)
+            ? '这家服务商的接口可能不支持 /images/generations 生图，或生图模型名不对。去「LLM 配置」核对生图模型名，或换一家支持生图的服务商（例如智谱、硅基流动）；也可以先用搜索配图。'
+            : '可以检查生图模型名和 key 是否配套，或先用搜索配图。';
+          if (m) { m.textContent = e.message + hint; m.hidden = false; }
+          btn.disabled = false; btn.textContent = '再试一次（' + style.name + '）';
+        });
+      });
     }
 
     /* AI 想 6 个 */
@@ -966,21 +1575,23 @@
         openSheet('AI 正在想 6 个美好',
           '<p class="meta-line"><svg class="spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg> 正在用你的 ' + esc(providerById(config.provider).name) + ' 想，稍等几秒…</p>'
           + '<div class="msg err" id="aiErr" hidden></div>');
-        var prompt = '请想 6 件「人生中还没有体验过的美好」，输出 JSON 数组，不要任何解释文字。数组每项格式：{"title":"…","note":"…","category":"…","photo":"…"}。'
+        var prompt = '请想 6 件「人生中还没有体验过的美好」，输出 JSON 数组，不要任何解释文字。数组每项格式：{"title":"…","note":"…","category":"…","photo":"…","imageQuery":"…"}。'
           + CARD_RULES + '六件的 category 尽量各不相同。不要和这些已有的重复：' + avoid;
         callLlm(config, [{ role: 'user', content: prompt }], 1600).then(function (text) {
           var arr = parseJsonLoose(text);
           if (!Array.isArray(arr)) arr = arr.items || arr.cards || [];
-          var made = arr.map(function (r) { return toCard(r, true); }).filter(Boolean).slice(0, 6);
+          var made = arr.map(function (r) { return toCard(r, true); }).filter(Boolean)
+            .filter(function (c) { return !checkContent(c.title, c.note); }).slice(0, 6);
           if (!made.length) throw new Error('AI 没想出能用的卡片，再试一次。');
           cards = made.concat(cards);
           saveState();
           handIds = made.map(function (c) { return c.id; });
           closeSheet();
           renderWall();
-          renderHand('AI 刚想的 6 个美好', '用你的 key 现想的，也会留在社区大厅里。心动的贴到小墙上，想再来一把就点上面的链接。');
+          renderHand('AI 刚想的 6 个美好', '用你的 key 现想的，也会留在社区大厅里。配图默认按主题搜索真实照片，正在一张张配上；心动的贴到小墙上。');
           $('handSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-          toast('新来了 ' + made.length + ' 个美好，慢慢挑。');
+          toast('新来了 ' + made.length + ' 个美好，正在搜索配图，慢慢挑。');
+          made.forEach(function (card) { applySearchPhoto(card, card.imageQuery || card.title, false); });
         }).catch(function (e) {
           var m = $('aiErr');
           if (m) { m.textContent = e.message; m.hidden = false; }
@@ -992,15 +1603,16 @@
     /* 写一句，AI 做卡片 / 自己动手 */
     $('aiCardBtn').addEventListener('click', function () {
       var c = loadConfig();
+      var aiLabel = !auth ? '让 AI 做卡片（注册后可用）' : (c ? '让 AI 做卡片' : '让 AI 做卡片（需先配 key）');
       openSheet('写一句，做成一张卡片',
         '<label class="field">你心里惦记的那件美好<span class="hint">一句话就行，比如「想在秋天去看一次银杏大道」。</span>'
         + '<textarea id="wishText" rows="3" maxlength="120" placeholder="写下你的念头…"></textarea></label>'
         + '<div class="msg err" id="wishErr" hidden></div>'
         + '<div class="btn-row">'
-        + '<button type="button" class="btn primary" id="wishAi">' + (c ? '让 AI 做卡片' : '让 AI 做卡片（需先配 key）') + '</button>'
+        + '<button type="button" class="btn primary" id="wishAi">' + aiLabel + '</button>'
         + '<button type="button" class="btn" id="wishManual">自己动手做</button>'
         + '</div>'
-        + '<p class="section-note">AI 会拟标题、写一句附言，并从站内照片里挑一张最贴主题的配上，不会调用生图模型花你的额度。</p>');
+        + '<p class="section-note">AI 会拟标题、写一句附言，配图默认按主题搜索真实照片（搜不到才用站内照片兜底），不会默认调用生图模型花你的额度。做好后可以点「分享美好」把它分享到社区大厅。</p>');
       $('wishManual').addEventListener('click', function () {
         openManualSheet($('wishText').value.trim());
       });
@@ -1009,22 +1621,29 @@
         if (!text) {
           var m = $('wishErr'); m.textContent = '先写一句你的念头吧。'; m.hidden = false; return;
         }
+        var wishHit = checkContent(text);
+        if (wishHit) { showViolationWarning(wishHit); return; }
         requireConfig(function (config) {
           var btn = $('wishAi');
           if (btn) { btn.disabled = true; btn.textContent = 'AI 正在做卡片…'; }
-          var prompt = '把下面这个念头做成一张「还没遇见的美好」卡片，输出 JSON 对象，不要任何解释文字。格式：{"title":"…","note":"…","category":"…","photo":"…"}。'
+          var prompt = '把下面这个念头做成一张「还没遇见的美好」卡片，输出 JSON 对象，不要任何解释文字。格式：{"title":"…","note":"…","category":"…","photo":"…","imageQuery":"…"}。'
             + CARD_RULES + '念头是：「' + text + '」';
           callLlm(config, [{ role: 'user', content: prompt }], 600).then(function (resp) {
             var card = toCard(parseJsonLoose(resp), true);
             if (!card) throw new Error('AI 没做出能用的卡片，再试一次。');
+            var aiHit = checkContent(card.title, card.note);
+            if (aiHit) { showViolationWarning(aiHit); return; }
             cards = [card].concat(cards);
             pinned[card.id] = true;
             saveState();
             tab = 'mine'; filter = '全部';
             renderChips(); renderWall(); refreshHandPins();
             closeSheet();
-            toast('卡片做好了，已经贴到你的小墙上。');
+            toast('卡片做好了，正在搜索配图。');
             openDetail(card.id);
+            applySearchPhoto(card, card.imageQuery || card.title, false).then(function (ok) {
+              if (ok) toast('配图搜好了。喜欢的话可以分享美好到大厅。');
+            });
           }).catch(function (e) {
             var m = $('wishErr');
             if (m) { m.textContent = e.message; m.hidden = false; }
@@ -1043,15 +1662,18 @@
         + '<label class="field">心情类别<select id="mCat">'
         + CATEGORIES.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('')
         + '</select></label>'
-        + '<label class="field">挑一张照片</label>'
+        + '<label class="field">配图关键词（可选）<span class="hint">做好后默认按主题搜索真实照片配图；填英文关键词更容易搜到，比如 ginkgo avenue autumn。不填就按标题搜，搜不到才用下面挑的站内照片。</span>'
+        + '<input type="text" id="mQuery" maxlength="80" autocomplete="off" spellcheck="false" placeholder="比如：ginkgo avenue autumn"></label>'
+        + '<label class="field">挑一张站内照片（搜索不到时的兜底）</label>'
         + '<div class="photo-picker" id="mPhotos">'
         + PHOTO_KEYS.map(function (k) {
             return '<button type="button" data-photo="' + k + '" aria-pressed="' + (k === chosenPhoto) + '" aria-label="选这张照片"><img src="' + PHOTOS[k] + '" alt="" loading="lazy"></button>';
           }).join('')
         + '</div>'
         + '<div class="msg err" id="mErr" hidden></div>'
-        + '<div class="btn-row"><button type="button" class="btn primary" id="mSave">贴到我的小墙</button></div>'
-        + '<p class="section-note">自己做的卡片保存在你的浏览器本地，不上传；实现了同样可以搬进梦想成真。</p>');
+        + '<div class="btn-row"><button type="button" class="btn primary" id="mSave">贴到我的小墙</button>'
+        + '<button type="button" class="btn" id="mShare">分享美好</button></div>'
+        + '<p class="section-note">「贴到我的小墙」只保存在你这里；「分享美好」会把卡片分享到社区大厅，并写明贡献者是你的昵称（需要注册登录）。实现了同样可以搬进梦想成真。</p>');
       document.querySelectorAll('#mPhotos button').forEach(function (b) {
         b.addEventListener('click', function () {
           chosenPhoto = b.getAttribute('data-photo');
@@ -1060,25 +1682,350 @@
           });
         });
       });
-      $('mSave').addEventListener('click', function () {
+      function createManualCard() {
         var title = $('mTitle').value.trim();
         if (!title) {
-          var m = $('mErr'); m.textContent = '先给它起个标题吧。'; m.hidden = false; return;
+          var m = $('mErr'); m.textContent = '先给它起个标题吧。'; m.hidden = false; return null;
         }
         var card = {
           id: 'u' + (++uid), photo: chosenPhoto, title: title,
-          note: $('mNote').value.trim(), category: $('mCat').value, alt: title, fromAi: false
+          note: $('mNote').value.trim(), category: $('mCat').value, alt: title, fromAi: false,
+          imageUrl: '', source: '', imageCredit: '', imageKind: 'pool', imageStyle: '',
+          imageQuery: $('mQuery').value.trim(), sharedId: '', contributor: '', createdAt: ''
         };
         cards = [card].concat(cards);
         pinned[card.id] = true;
         saveState();
         tab = 'mine'; filter = '全部';
         renderChips(); renderWall(); refreshHandPins();
+        /* 默认搜索配图；搜不到保留站内照片 */
+        applySearchPhoto(card, card.imageQuery || card.title, false);
+        return card;
+      }
+      $('mSave').addEventListener('click', function () {
+        var card = createManualCard();
+        if (!card) return;
         closeSheet();
-        toast('贴上墙了，慢慢等它发生。');
+        toast('贴上墙了，正在搜索配图。');
+        openDetail(card.id);
+      });
+      $('mShare').addEventListener('click', function () {
+        var card = createManualCard();
+        if (!card) return;
+        openShareSheet(card);
       });
     }
 
+
+
+    /* ---------- 内容检查（前端预检，后端权威检查） ----------
+       暴力 / 色情 / 辱骂命中：内容直接拒绝、不进大厅，并弹窗警示；
+       记录与管理员通知由后端完成，冻结由管理员手工确认，不自动封号。
+       词表克制，避免误伤温泉、亲吻、拳击比赛等正常美好。 */
+    var VIOLATION_WORDS = [
+      { category: '暴力', words: ['杀人', '砍死', '捅死', '弄死你', '打死你', '杀了你', '枪击', '爆炸袭击', '恐怖袭击', '血腥屠杀', '砍人'] },
+      { category: '色情', words: ['色情网站', '黄色网站', '裸聊', '约炮', '卖淫', '嫖娼', '性交易', '淫秽', '三级片', '成人视频', '色情直播'] },
+      { category: '辱骂', words: ['傻逼', '操你妈', '草泥马', '贱人', '婊子', '去死吧', '狗杂种', '王八蛋'] }
+    ];
+    function checkContent() {
+      var text = Array.prototype.slice.call(arguments).join(' ')
+        .replace(/[\s\u3000·・.,，。!！?？:：;；'"“”‘’()（）\[\]【】_-]/g, '');
+      for (var i = 0; i < VIOLATION_WORDS.length; i++) {
+        var group = VIOLATION_WORDS[i];
+        for (var j = 0; j < group.words.length; j++) {
+          if (text.indexOf(group.words[j]) >= 0) return group.category;
+        }
+      }
+      return null;
+    }
+    var accountFrozenUntil = '';
+    function fmtFrozenTime(v) {
+      if (!v) return '';
+      var d = new Date(v);
+      if (isNaN(d.getTime())) return String(v);
+      return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 '
+        + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+    function showViolationWarning(category) {
+      openSheet('内容已被拒绝',
+        '<p class="big-note font-display">内容涉及' + esc(category || '违规') + '，已被拒绝并记录。</p>'
+        + '<p class="meta-line">管理员会收到通知并人工确认；如确认违规，账号可能被冻结。账号不会被自动封禁，你仍可正常浏览。</p>'
+        + '<p class="meta-line">请修改后再分享美好的内容。这里收集的是人生中还没有体验过的美好。</p>'
+        + '<div class="btn-row"><button type="button" class="btn primary" id="violationOk">我知道了</button></div>');
+      $('violationOk').addEventListener('click', closeSheet);
+    }
+    function showFrozenWarning(frozenUntil) {
+      accountFrozenUntil = frozenUntil || accountFrozenUntil;
+      openSheet('账号暂时冻结',
+        '<p class="big-note font-display">你的账号已被管理员暂时冻结。</p>'
+        + '<p class="meta-line">冻结至 ' + esc(fmtFrozenTime(accountFrozenUntil) || '管理员解冻') + '。冻结期间可以浏览社区大厅，但不能分享美好、不能发站内通知。</p>'
+        + '<div class="btn-row"><button type="button" class="btn primary" id="frozenOk">我知道了</button></div>');
+      $('frozenOk').addEventListener('click', closeSheet);
+    }
+    /* 后端违规/冻结响应统一处理；返回 true 表示已弹窗 */
+    function handleModerationError(e) {
+      if (e && e.code === 'violation') { showViolationWarning(e.category); return true; }
+      if (e && e.code === 'frozen') { showFrozenWarning(e.frozenUntil); return true; }
+      return false;
+    }
+    function frozenGate() {
+      if (accountFrozenUntil && new Date(accountFrozenUntil).getTime() > Date.now()) {
+        showFrozenWarning(accountFrozenUntil);
+        return true;
+      }
+      return false;
+    }
+
+    /* ---------- 分享美好到社区大厅 ----------
+       POST /api/cards（需登录，contributor 由后端从会话写入昵称，前端不伪造）
+       GET  /api/cards?limit=60（游客可读）  DELETE /api/cards/<id>（只能删自己的）
+       接口不可用时大厅只显示预置美好，分享友好提示，不阻断其他功能。 */
+    function sharePhotoPayload(card) {
+      var src = card.imageUrl || PHOTOS[card.photo];
+      if (/^https:\/\//.test(src)) return Promise.resolve(src);
+      return compressDataUrl(src, 800, 0.75).then(function (out) {
+        if (out.length > 200000) return compressDataUrl(out, 640, 0.65);
+        return out;
+      });
+    }
+    function openShareSheet(card) {
+      if (!auth) { openAuthGate(function () { openShareSheet(card); }); return; }
+      if (frozenGate()) return;
+      if (card.sharedId) { openDetail(card.id); return; }
+      openSheet('分享美好',
+        '<img class="hero" src="' + esc(cardImageSrc(card)) + '" data-photo-key="' + esc(card.photo) + '" alt="' + esc(card.alt || card.title) + '" referrerpolicy="no-referrer">'
+        + '<p class="meta-line">分享后，这张卡片会出现在社区大厅，并写明<strong>贡献者：' + esc(auth.username) + '</strong>。别人贴到小墙、实现了它，你会收到站内消息。分享前确认一下标题和附言：</p>'
+        + '<label class="field">标题<input type="text" id="shareTitle" maxlength="40" value="' + esc(card.title) + '"></label>'
+        + '<label class="field">一句话附言<textarea id="shareNote" rows="2" maxlength="90">' + esc(card.note || '') + '</textarea></label>'
+        + '<div class="msg err" id="shareMsg" hidden></div>'
+        + '<div class="btn-row"><button type="button" class="btn primary" id="shareGo">分享到社区大厅</button>'
+        + '<button type="button" class="btn" id="shareCancel">先不分享</button></div>');
+      $('shareCancel').addEventListener('click', function () { openDetail(card.id); });
+      $('shareGo').addEventListener('click', function () {
+        var title = $('shareTitle').value.trim();
+        var msg = $('shareMsg');
+        function fail(text) { msg.textContent = text; msg.hidden = false; }
+        if (!title) { fail('先给它起个标题吧。'); return; }
+        card.title = title;
+        card.note = $('shareNote').value.trim();
+        card.alt = title;
+        saveState(); renderWall(); refreshHandPins();
+        var btn = $('shareGo');
+        btn.disabled = true; btn.textContent = '正在分享…';
+        sharePhotoPayload(card).then(function (photo) {
+          var payload = { card: {
+            title: card.title, note: card.note, category: card.category, mood: card.category,
+            photo: photo,
+            photoSource: [card.imageCredit, card.source].filter(Boolean).join(' | ')
+          } };
+          if (JSON.stringify(payload).length > 245000) {
+            throw new Error('这张配图太大了，分享不上去。点「换一张搜索配图」换一张，或稍后再试。');
+          }
+          return api('/api/cards', { method: 'POST', body: payload });
+        }).then(function (resp) {
+          var shared = resp && resp.card ? resp.card : {};
+          card.sharedId = String(shared.id || '');
+          card.contributor = String(shared.contributor || auth.username);
+          card.createdAt = String(shared.createdAt || '');
+          saveState(); renderWall(); refreshHandPins();
+          openSheet('分享成功',
+            '<p class="big-note font-display">「' + esc(card.title) + '」已经到社区大厅了。</p>'
+            + '<p class="meta-line">大厅里会写明贡献者：' + esc(card.contributor) + '。别人实现了它，你会在站内消息里收到通知。</p>'
+            + '<div class="btn-row"><button type="button" class="btn primary" id="shareToHall">去社区大厅看看</button>'
+            + '<button type="button" class="btn" id="shareBack">回到卡片</button></div>');
+          $('shareToHall').addEventListener('click', function () {
+            tab = 'hall'; filter = '全部'; renderChips(); renderWall(); closeSheet();
+            $('wallTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          $('shareBack').addEventListener('click', function () { openDetail(card.id); });
+        }).catch(function (e) {
+          btn.disabled = false; btn.textContent = '分享到社区大厅';
+          if (handleModerationError(e)) return;
+          /* 前端预检命中且后端不可用时，本地直接拒绝，不把违规内容发出去 */
+          var hit = checkContent(card.title, card.note);
+          if (hit) { showViolationWarning(hit); return; }
+          if (e && e.unavailable) fail('分享美好将在正式网站开启后可用，当前卡片已保存在你的小墙上，不会丢。');
+          else fail((e && e.message) || '分享没成功，稍后再试一次。');
+        });
+      });
+    }
+    function withdrawShare(card) {
+      if (!auth || !card.sharedId) return;
+      api('/api/cards/' + encodeURIComponent(card.sharedId), { method: 'DELETE' }).then(function () {
+        card.sharedId = ''; card.contributor = ''; card.createdAt = '';
+        saveState(); renderWall(); refreshHandPins();
+        toast('已撤回分享，大厅里看不到了；你的小墙上还保留。');
+        openDetail(card.id);
+      }).catch(function (e) {
+        toast(e && e.unavailable ? '撤回分享将在正式网站开启后可用。' : ((e && e.message) || '撤回没成功，稍后再试。'));
+      });
+    }
+    function sanitizeSharedCard(raw) {
+      if (!raw || raw.id == null || !raw.title) return null;
+      var category = CATEGORIES.indexOf(raw.category) >= 0 ? raw.category
+        : (CATEGORIES.indexOf(raw.mood) >= 0 ? raw.mood : '日常');
+      var photo = String(raw.photo || '');
+      var imageUrl = (/^https:\/\//.test(photo) || /^data:image\/(jpeg|png|webp);base64,/.test(photo)) ? photo : '';
+      if (imageUrl.length > 420000) imageUrl = '';
+      var photoSource = String(raw.photoSource || '');
+      var source = '';
+      var credit = photoSource;
+      var parts = photoSource.split(' | ');
+      if (parts.length > 1 && /^https:\/\//.test(parts[parts.length - 1])) {
+        source = parts.pop(); credit = parts.join(' | ');
+      } else if (/^https:\/\//.test(photoSource)) { source = photoSource; credit = ''; }
+      return {
+        id: 's' + String(raw.id), sharedId: String(raw.id), shared: true,
+        photo: pickPhoto('', category), title: String(raw.title).slice(0, 40),
+        note: String(raw.note || '').slice(0, 90), category: category,
+        alt: String(raw.title).slice(0, 80), fromAi: false,
+        imageUrl: imageUrl, source: source, imageCredit: credit.slice(0, 160),
+        imageKind: imageUrl ? 'search' : 'pool', imageStyle: '', imageQuery: '',
+        contributor: String(raw.contributor || '').slice(0, 40),
+        createdAt: String(raw.createdAt || '').slice(0, 40)
+      };
+    }
+    function loadSharedCards() {
+      return api('/api/cards?limit=60', { auth: false }).then(function (resp) {
+        var list = (resp && resp.cards) || [];
+        var added = 0;
+        list.map(sanitizeSharedCard).filter(Boolean).forEach(function (shared) {
+          var own = null;
+          for (var i = 0; i < cards.length; i++) {
+            if (cards[i].sharedId && cards[i].sharedId === shared.sharedId) { own = cards[i]; break; }
+          }
+          if (own) {
+            /* 自己分享的卡片已在本地，不重复展示；补上贡献者信息 */
+            if (!own.contributor) own.contributor = shared.contributor;
+            if (!own.createdAt) own.createdAt = shared.createdAt;
+            return;
+          }
+          if (cardById(shared.id)) return;
+          cards.push(shared);
+          added++;
+        });
+        if (added) { renderWall(); refreshHandPins(); }
+      }).catch(function () { /* 接口不可用：大厅只显示预置与本地卡片 */ });
+    }
+
+    /* ---------- 站内消息：别人实现了你分享的美好 ----------
+       GET /api/notifications · POST /api/notifications/read · POST /api/notifications */
+    var notices = [];
+    var noticeUnread = 0;
+    var noticesAvailable = false;
+    function updateMsgBtn() {
+      var btn = $('msgBtn');
+      if (!auth || !noticesAvailable) {
+        btn.hidden = true;
+        $('msgBadge').hidden = true;
+        $('msgBadge').textContent = '';
+        return;
+      }
+      btn.hidden = false;
+      var badge = $('msgBadge');
+      badge.hidden = noticeUnread <= 0;
+      badge.textContent = noticeUnread > 99 ? '99+' : String(noticeUnread);
+      btn.setAttribute('aria-label', noticeUnread > 0 ? '打开站内消息，' + noticeUnread + ' 条未读' : '打开站内消息');
+    }
+    function fetchNotifications() {
+      if (!auth) { noticesAvailable = false; updateMsgBtn(); return Promise.resolve(); }
+      return api('/api/notifications').then(function (resp) {
+        noticesAvailable = true;
+        notices = Array.isArray(resp.messages) ? resp.messages : [];
+        noticeUnread = typeof resp.unread === 'number' ? resp.unread
+          : notices.filter(function (m) { return !m.read; }).length;
+        updateMsgBtn();
+      }).catch(function () {
+        noticesAvailable = false;
+        updateMsgBtn();
+      });
+    }
+    function openMessagesSheet() {
+      if (!auth) return;
+      var html = notices.length
+        ? notices.map(function (m, idx) {
+            if (m.type === 'violation') {
+              return '<div class="notice-item' + (m.read ? '' : ' unread') + '" data-notice-idx="' + idx + '">'
+                + '<p><strong>违规通知</strong>：用户 <strong>' + esc(m.from || '') + '</strong> 的内容涉及' + esc(m.category || '违规') + '，已被拒绝并记录。</p>'
+                + ((m.excerpt || m.note || m.cardTitle) ? '<p style="margin-top:.35rem">摘录：「' + esc(m.excerpt || m.note || m.cardTitle) + '」</p>' : '')
+                + '<p class="when">' + esc(fmtFrozenTime(m.createdAt) || String(m.createdAt || '').slice(0, 10)) + '</p>'
+                + '<div class="btn-row" data-admin-actions>'
+                + '<button type="button" class="btn" data-freeze-hours="1">冻结 1 小时</button>'
+                + '<button type="button" class="btn" data-freeze-hours="24">冻结 24 小时</button>'
+                + '<button type="button" class="btn" data-freeze-hours="168">冻结 7 天</button>'
+                + '<button type="button" class="btn" data-ignore-notice>忽略</button>'
+                + '</div></div>';
+            }
+            return '<div class="notice-item' + (m.read ? '' : ' unread') + '">'
+              + '<p><strong>' + esc(m.from || '一位朋友') + '</strong> 实现了你分享的美好《' + esc(m.cardTitle || '') + '》</p>'
+              + (m.note ? '<p class="font-display" style="margin-top:.35rem">「' + esc(m.note) + '」</p>' : '')
+              + '<p class="when">' + esc(fmtDate(String(m.realizedAt || '').slice(0, 10)) || String(m.realizedAt || '').slice(0, 10)) + ' 梦想成真</p>'
+              + '</div>';
+          }).join('')
+        : '<p class="section-note">还没有消息。把美好分享到社区大厅，别人实现了它，就会来这里告诉你——美好实现不一定是自己。</p>';
+      openSheet('站内消息', html);
+      /* 管理员手工确认：冻结 / 解冻 / 忽略（后端校验管理员身份） */
+      document.querySelectorAll('[data-notice-idx]').forEach(function (item) {
+        var m = notices[Number(item.getAttribute('data-notice-idx'))];
+        if (!m) return;
+        item.querySelectorAll('[data-freeze-hours]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var hours = Number(btn.getAttribute('data-freeze-hours'));
+            btn.disabled = true;
+            api('/api/admin/freeze', { method: 'POST', body: { username: m.from, hours: hours } })
+              .then(function () {
+                var row = item.querySelector('[data-admin-actions]');
+                row.innerHTML = '<span class="section-note" style="margin:0">已冻结 ' + esc(m.from) + ' ' + (hours >= 168 ? '7 天' : hours + ' 小时') + '。</span>'
+                  + '<button type="button" class="btn" data-unfreeze>解冻</button>';
+                row.querySelector('[data-unfreeze]').addEventListener('click', function () {
+                  api('/api/admin/unfreeze', { method: 'POST', body: { username: m.from } })
+                    .then(function () { row.innerHTML = '<span class="section-note" style="margin:0">已解冻 ' + esc(m.from) + '。</span>'; })
+                    .catch(function (e) { toast((e && e.message) || '解冻没成功，稍后再试。'); });
+                });
+              })
+              .catch(function (e) {
+                btn.disabled = false;
+                toast(e && e.status === 403 ? '只有管理员可以冻结账号。' : ((e && e.message) || '冻结没成功，稍后再试。'));
+              });
+          });
+        });
+        var ignoreBtn = item.querySelector('[data-ignore-notice]');
+        if (ignoreBtn) ignoreBtn.addEventListener('click', function () {
+          api('/api/notifications/read', { method: 'POST', body: { ids: [m.id] } }).catch(function () { /* 忽略失败不打扰 */ });
+          m.read = true;
+          item.classList.remove('unread');
+          var row = item.querySelector('[data-admin-actions]');
+          if (row) row.innerHTML = '<span class="section-note" style="margin:0">已忽略，不冻结。</span>';
+        });
+      });
+      if (noticeUnread > 0) {
+        api('/api/notifications/read', { method: 'POST', body: { all: true } }).then(function () {
+          notices.forEach(function (m) { m.read = true; });
+          noticeUnread = 0;
+          updateMsgBtn();
+        }).catch(function () { /* 标记已读失败不打扰，下次打开再试 */ });
+      }
+    }
+    $('msgBtn').addEventListener('click', function () {
+      fetchNotifications().then(openMessagesSheet);
+    });
+    function notifyContributor(card, date, note, includeNote) {
+      if (!card.contributor || !auth || card.contributor === auth.username) return;
+      if (frozenGate()) return;
+      var hit = includeNote ? checkContent(note) : null;
+      if (hit) { showViolationWarning(hit); return; }
+      api('/api/notifications', { method: 'POST', body: {
+        toContributor: card.contributor,
+        cardId: card.sharedId || card.id,
+        cardTitle: card.title,
+        note: includeNote ? note : '',
+        realizedAt: date
+      } }).then(function () {
+        toast('已通知分享者 ' + card.contributor + '，美好实现了。');
+      }).catch(function (e) {
+        if (!handleModerationError(e)) { /* 通知失败不阻断梦想成真 */ }
+      });
+    }
 
     /* ---------- 注册 / 登录与云端同步（测试版） ----------
        后端：EdgeOne Edge Functions + 免费 KV，同源 /api 接口。
@@ -1106,6 +2053,8 @@
     }
     function setSyncStatus(st) {
       syncStatus = st;
+      updateLlmBtn();
+      updateMsgBtn();
       var dot = $('syncDot'), label = $('syncLabel');
       if (!auth) {
         $('accountBtnText').textContent = '注册 / 登录';
@@ -1143,6 +2092,9 @@
           if (!res.ok) {
             var e2 = new Error(data.error || '出了点问题，请稍后再试。');
             e2.status = res.status;
+            e2.code = data.code || '';
+            e2.category = data.category || '';
+            e2.frozenUntil = data.frozenUntil || '';
             if (res.status === 404 || res.status === 503) { e2.unavailable = true; e2.message = UNAVAILABLE_MSG; }
             throw e2;
           }
@@ -1157,13 +2109,7 @@
 
     function normalizeCustom(list) {
       if (!Array.isArray(list)) return [];
-      return list.filter(function (c) { return c && c.id && c.title && PHOTOS[c.photo]; })
-        .map(function (c) {
-          return { id: String(c.id), photo: c.photo, title: String(c.title).slice(0, 40),
-            note: String(c.note || '').slice(0, 90),
-            category: CATEGORIES.indexOf(c.category) >= 0 ? c.category : '日常',
-            alt: String(c.alt || c.title), fromAi: !!c.fromAi };
-        });
+      return list.map(sanitizeCustomCard).filter(Boolean);
     }
     /* 把云端 data 合并进当前本地状态：按卡片 id / 标题去重，梦想成真记录优先保留 */
     function mergeCloudData(data) {
@@ -1201,6 +2147,19 @@
         });
       }
       Object.keys(lived).forEach(function (id) { delete pinned[id]; });
+      var cloudLlm = sanitizeLlmProfile(data.llm);
+      var profileOwner = '';
+      try { profileOwner = localStorage.getItem('meihao-llm-profile-owner') || ''; } catch (e) { /* 忽略 */ }
+      if (cloudLlm && (!llmProfile || profileOwner !== (auth && auth.username) || (cloudLlm.updatedAt || 0) >= (llmProfile.updatedAt || 0))) {
+        llmProfile = cloudLlm;
+        if (auth) { try { localStorage.setItem('meihao-llm-profile-owner', auth.username); } catch (e) { /* 忽略 */ } }
+      } else if (!cloudLlm && profileOwner && auth && profileOwner !== auth.username) {
+        /* 本地留的是别的账号的配置，这个账号云端又没有：不串号，清空待重新配置 */
+        llmProfile = null;
+        try { localStorage.removeItem('meihao-llm-profile-owner'); } catch (e) { /* 忽略 */ }
+      } else if (llmProfile && auth && !profileOwner) {
+        try { localStorage.setItem('meihao-llm-profile-owner', auth.username); } catch (e) { /* 忽略 */ }
+      }
     }
 
     function scheduleSync(immediate) {
@@ -1231,6 +2190,8 @@
 
     function expireAuth() {
       auth = null; saveAuth(); syncPending = false;
+      notices = []; noticeUnread = 0; noticesAvailable = false;
+      closeSheet();   /* 若配置面板开着，一并关掉，不残留 key 显示 */
       setSyncStatus('guest');
       toast('登录已过期，记录还在本机；重新登录即可继续同步。');
     }
@@ -1240,9 +2201,17 @@
       mergeCloudData(resp.data);
       try { localStorage.setItem(LS_STATE, JSON.stringify(serializeState())); } catch (e) { /* 忽略 */ }
       renderChips(); renderWall(); refreshHandPins();
+      updateLlmBtn();
+      var pending = pendingAuthAction;
+      pendingAuthAction = null;
+      keepPending = true;
       closeSheet();
-      toast(isRegister ? '注册成功，记录开始同步到云端。' : '欢迎回来，' + auth.username + '。记录已合并同步。');
+      keepPending = false;
+      toast(isRegister ? '注册成功，LLM 配置已出现，记录开始同步到云端。' : '欢迎回来，' + auth.username + '。记录已合并同步。');
       scheduleSync(true);
+      fetchNotifications();
+      loadSharedCards();
+      if (pending) pending();
     }
     function restoreSession() {
       if (!auth) { setSyncStatus('guest'); return; }
@@ -1253,7 +2222,9 @@
         mergeCloudData(resp.data);
         try { localStorage.setItem(LS_STATE, JSON.stringify(serializeState())); } catch (e) { /* 忽略 */ }
         renderChips(); renderWall(); refreshHandPins();
+        updateLlmBtn();
         scheduleSync(true);
+        fetchNotifications();
       }).catch(function (e) {
         if (e && e.status === 401) expireAuth();
         else { syncPending = true; setSyncStatus('offline'); clearTimeout(retryTimer); retryTimer = setTimeout(restoreSession, 20000); }
@@ -1262,8 +2233,10 @@
     function doLogout() {
       var done = function () {
         auth = null; saveAuth(); syncPending = false;
+        notices = []; noticeUnread = 0; noticesAvailable = false;
         clearTimeout(syncTimer); clearTimeout(retryTimer);
-        setSyncStatus('guest'); closeSheet();
+        closeSheet();
+        setSyncStatus('guest');
         toast('已退出，回到游客模式；本机记录还在。');
       };
       if (!auth) { done(); return; }
@@ -1283,7 +2256,7 @@
       var html = '<div class="auth-tabs" role="group" aria-label="登录或注册">'
         + '<button type="button" class="auth-tab" id="authTabLogin" aria-pressed="' + (mode === 'login') + '">登录</button>'
         + '<button type="button" class="auth-tab" id="authTabRegister" aria-pressed="' + (mode === 'register') + '">注册</button></div>'
-        + '<p class="section-note">注册后，你的小墙、梦想成真和自己做的卡片会同步到云端，换设备登录即可恢复。不注册也能完整使用，记录保存在本机。</p>'
+        + '<p class="section-note">注册后会出现 LLM 配置，你的小墙、梦想成真、自己做的卡片和 LLM 配置（不含 key）会同步到云端，换设备登录即可恢复；还能分享美好到大厅、收到站内消息。不注册也能逛大厅、贴小墙、梦想成真，记录保存在本机。</p>'
         + '<label class="field">用户名<span class="hint">3–20 位，字母、数字、下划线或中文。</span>'
         + '<input type="text" id="authUsername" autocomplete="username" spellcheck="false" placeholder="给自己起个名字"></label>'
         + '<label class="field">密码<span class="hint">至少 8 位。</span>'
@@ -1294,10 +2267,12 @@
         + '<div class="auth-warn"><strong>测试版提醒：</strong>暂不支持找回密码，请记好你的密码；也不要与重要账号共用同一密码。</div>'
         + '<div class="msg err" id="authMsg" hidden></div>'
         + '<div class="btn-row"><button type="button" class="btn primary" id="authSubmit">'
-        + (mode === 'register' ? '注册并同步记录' : '登录并同步记录') + '</button></div>';
+        + (mode === 'register' ? '注册并同步记录' : '登录并同步记录') + '</button></div>'
+        + '<p style="margin-top:1rem;text-align:right"><button type="button" class="link-btn" id="adminInitLink">管理员初始化</button></p>';
       openSheet(mode === 'register' ? '注册 · 把美好带在身边' : '登录 · 把美好带在身边', html);
       $('authTabLogin').addEventListener('click', function () { openAuthSheet('login'); });
       $('authTabRegister').addEventListener('click', function () { openAuthSheet('register'); });
+      $('adminInitLink').addEventListener('click', openAdminInitSheet);
       function showMsg(text) { var m = $('authMsg'); if (m) { m.textContent = text; m.hidden = false; } }
       /* 先探活：接口不可用时直接友好提示，不让访客白填一遍 */
       api('/api/me', { auth: false }).then(function () { /* 接口在，正常填 */ }, function (e) {
@@ -1320,6 +2295,9 @@
           .catch(function (e) {
             btn.disabled = false;
             btn.textContent = mode === 'register' ? '注册并同步记录' : '登录并同步记录';
+            if (handleModerationError(e)) return;
+            var nameHit = mode === 'register' ? checkContent(username) : null;
+            if (nameHit) { showViolationWarning(nameHit); return; }
             if (e && e.unavailable) showMsg(UNAVAILABLE_MSG);
             else if (e && e.status === 409) showMsg(e.message || '这个用户名已经被注册了，换一个试试，或直接登录。');
             else if (e && e.status === 401) showMsg(e.message || '用户名或密码不对，再检查一下。');
@@ -1328,17 +2306,86 @@
       });
       var u = $('authUsername'); if (u) u.focus();
     }
+    /* 管理员初始化：默认密码由站长在 EdgeOne 环境变量 ADMIN_PASSWORD 设置，
+       界面不显示、不预填；账号不存在则创建，已存在则重置为默认密码。 */
+    function openAdminInitSheet() {
+      openSheet('管理员初始化',
+        '<p class="section-note">站长专用：输入管理员用户名和在 EdgeOne 环境变量里设置的默认密码。账号不存在会创建，已存在会把密码重置为默认密码（初始化），成功后直接登录。登录后请在账号菜单里修改密码。</p>'
+        + '<label class="field">管理员用户名<input type="text" id="adminUsername" autocomplete="username" spellcheck="false" placeholder="管理员用户名"></label>'
+        + '<label class="field">默认密码<input type="password" id="adminPassword" autocomplete="current-password" placeholder="输入默认密码"></label>'
+        + '<div class="msg err" id="adminMsg" hidden></div>'
+        + '<div class="btn-row"><button type="button" class="btn primary" id="adminInitGo">初始化并登录</button>'
+        + '<button type="button" class="btn" id="adminBack">返回登录</button></div>');
+      $('adminBack').addEventListener('click', function () { openAuthSheet('login'); });
+      $('adminInitGo').addEventListener('click', function () {
+        var username = $('adminUsername').value.trim();
+        var password = $('adminPassword').value;
+        var msg = $('adminMsg');
+        function fail(text) { msg.textContent = text; msg.hidden = false; }
+        if (!username || !password) { fail('管理员用户名和默认密码都要填。'); return; }
+        var btn = $('adminInitGo');
+        btn.disabled = true; btn.textContent = '正在初始化…';
+        api('/api/admin/init', { method: 'POST', auth: false, body: { username: username, password: password } })
+          .then(function (resp) { afterAuthSuccess(resp, false); })
+          .catch(function (e) {
+            btn.disabled = false; btn.textContent = '初始化并登录';
+            if (handleModerationError(e)) return;
+            if (e && e.unavailable) fail(UNAVAILABLE_MSG);
+            else if (e && e.status === 403) fail('管理员用户名或默认密码不对。默认密码是站长在 EdgeOne 环境变量 ADMIN_PASSWORD 里设置的值，请核对后再试。');
+            else fail((e && e.message) || '初始化没成功，稍后再试。');
+          });
+      });
+    }
+    function openChangePasswordSheet() {
+      if (!auth) return;
+      openSheet('修改密码',
+        '<p class="section-note">修改后下次登录用新密码；当前设备保持登录状态。</p>'
+        + '<label class="field">当前密码<input type="password" id="cpCurrent" autocomplete="current-password" placeholder="输入当前密码"></label>'
+        + '<label class="field">新密码<span class="hint">至少 8 位，不要与重要账号共用。</span>'
+        + '<input type="password" id="cpNew" autocomplete="new-password" placeholder="输入新密码"></label>'
+        + '<label class="field">再输一次新密码<input type="password" id="cpConfirm" autocomplete="new-password" placeholder="确认新密码"></label>'
+        + '<div class="msg err" id="cpMsg" hidden></div>'
+        + '<div class="btn-row"><button type="button" class="btn primary" id="cpGo">确认修改</button>'
+        + '<button type="button" class="btn" id="cpBack">返回账号</button></div>');
+      $('cpBack').addEventListener('click', openAccountSheet);
+      $('cpGo').addEventListener('click', function () {
+        var current = $('cpCurrent').value;
+        var next = $('cpNew').value;
+        var confirm = $('cpConfirm').value;
+        var msg = $('cpMsg');
+        function fail(text) { msg.textContent = text; msg.hidden = false; }
+        if (!current) { fail('先输入当前密码。'); return; }
+        if (!next || next.length < 8) { fail('新密码至少 8 位。'); return; }
+        if (confirm !== next) { fail('两次输入的新密码不一致，再确认一下。'); return; }
+        var btn = $('cpGo');
+        btn.disabled = true; btn.textContent = '正在修改…';
+        api('/api/auth/change-password', { method: 'POST', body: { currentPassword: current, newPassword: next } })
+          .then(function () {
+            toast('密码修改好了，下次登录用新密码。');
+            openAccountSheet();
+          })
+          .catch(function (e) {
+            btn.disabled = false; btn.textContent = '确认修改';
+            if (handleModerationError(e)) return;
+            if (e && e.unavailable) fail(UNAVAILABLE_MSG);
+            else if (e && e.status === 401) fail('当前密码不对，再检查一下。');
+            else fail((e && e.message) || '修改没成功，稍后再试。');
+          });
+      });
+    }
     function openAccountSheet() {
       var statusText = syncStatus === 'synced' ? '已同步到云端'
         : syncStatus === 'syncing' ? '正在同步…' : '离线本地保存，联网后会自动重试';
       var html = '<p class="section-note">你好，<strong>' + esc(auth.username) + '</strong>。你的小墙、梦想成真和自己做的卡片会同步到云端，换设备登录即可恢复。</p>'
         + '<div class="guide"><p>同步状态：<strong>' + statusText + '</strong></p>'
-        + '<p style="margin-top:.5rem">LLM 配置与 API key 不会同步，只保存在这台设备的浏览器本地。</p></div>'
+        + '<p style="margin-top:.5rem">LLM 配置（服务商、接口地址、模型名、生图模型名）随账号同步，换设备登录自动恢复；API key 只保留在这台设备的浏览器本地，绝不同步到云端。</p></div>'
         + '<div class="btn-row"><button type="button" class="btn primary" id="syncNowBtn">立即同步</button>'
+        + '<button type="button" class="btn" id="changePasswordBtn">修改密码</button>'
         + '<button type="button" class="btn danger" id="accountLogoutBtn">退出登录</button></div>'
         + '<p class="section-note">退出后回到游客模式，本机记录不会被删除。</p>';
       openSheet('我的账号', html);
       $('syncNowBtn').addEventListener('click', function () { scheduleSync(true); toast('正在同步…'); });
+      $('changePasswordBtn').addEventListener('click', openChangePasswordSheet);
       $('accountLogoutBtn').addEventListener('click', doLogout);
     }
     $('accountBtn').addEventListener('click', function () {
@@ -1347,11 +2394,15 @@
 
     /* ---------- 启动 ---------- */
     loadState();
+    migrateLegacyConfig();
+    loadAuth();
     renderChips();
     renderWall();
     updateLlmBtn();
-    loadAuth();
+    updateMsgBtn();
     restoreSession();
+    loadSharedCards();
+    if (auth) fetchNotifications();
     </script>
   </body>
 </html>
