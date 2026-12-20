@@ -161,9 +161,35 @@
       .empty button { margin-top: 1.2rem; border: none; border-radius: 999px; background: var(--accent); color: var(--on-accent); padding: .65rem 1.3rem; font-size: .875rem; font-weight: 500; }
       footer { margin-top: 4rem; font-size: .8rem; color: var(--dim); line-height: 1.8; }
       footer a { color: inherit; }
-      .visit-count { margin: 1.1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--border); letter-spacing: .04em; }
+      .footer-row { margin-top: 1.1rem; padding-top: .55rem; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1.5rem; }
+      .board-footer-btn { margin-left: -.2rem; }
+      .visit-count { margin: 0; letter-spacing: .04em; }
       .visit-count[hidden] { display: none; }
       .visit-count .num { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+      /* 留言板：纸面条目，细线分隔 */
+      .board-compose-row { margin-top: .6rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+      .char-count { font-size: .78rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+      .board-list-head { margin: 1.5rem 0 0; font-size: .8rem; letter-spacing: .06em; color: var(--dim); }
+      .board-list-head:empty { display: none; }
+      .board-item { padding: .85rem 0 .95rem; border-top: 1px solid var(--border); }
+      .board-meta { display: flex; align-items: center; gap: .6rem; }
+      .board-author { font-weight: 600; font-size: .95rem; }
+      .board-when { font-size: .78rem; color: var(--dim); }
+      .board-del { margin-left: auto; background: none; border: none; color: var(--dim); font-size: .8rem; padding: .3rem .2rem; text-decoration: underline; text-underline-offset: 4px; }
+      .board-del:hover { color: var(--text); }
+      .board-del.armed { color: var(--err); font-weight: 600; }
+      .board-del:disabled { opacity: .55; cursor: default; }
+      .board-text { margin: .35rem 0 0; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+      .footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 1.1rem; }
+      /* 开发者故事：竖向时间线，细线 + 朱砂小圆点 */
+      .story-list { margin-top: 1.4rem; }
+      .story-item { position: relative; padding: 0 0 1.5rem 1.45rem; border-left: 1px solid var(--border); margin-left: .3rem; }
+      .story-item:last-child { border-left-color: transparent; padding-bottom: .3rem; }
+      .story-item::before { content: ""; position: absolute; left: -4px; top: .42rem; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+      .story-date { margin: 0; font-size: .78rem; letter-spacing: .08em; color: var(--dim); }
+      .story-title { margin: .25rem 0 0; font-size: 1.12rem; font-weight: 600; line-height: 1.4; }
+      .story-body { margin: .4rem 0 0; line-height: 1.85; font-size: .95rem; }
+      .story-end { margin: 1.2rem 0 0; padding-top: 1rem; border-top: 1px solid var(--border); text-align: center; font-size: .85rem; letter-spacing: .14em; color: var(--dim); }
       /* sheets */
       .overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(10,6,20,.55); backdrop-filter: blur(2px); }
       @media (min-width: 640px) { .overlay { align-items: center; padding: 1.5rem; } }
@@ -265,6 +291,10 @@
             <p class="sub" id="countLine" role="status"></p>
           </div>
           <div class="top-actions">
+            <button type="button" class="pill-btn" id="boardBtn" aria-label="打开留言板，留下想要的功能">
+              <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+              <span>留言板</span>
+            </button>
             <button type="button" class="pill-btn" id="msgBtn" aria-label="打开站内消息" hidden>
               <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
               <span>消息</span>
@@ -533,7 +563,13 @@ var JOURNEY_SCENES = [
 
       <footer>
         <p>预置照片来自公开网络，新卡片默认按主题搜索真实照片配图，来源与署名在每张卡片的详情里。不注册也能逛大厅、贴小墙、梦想成真和自己做卡片，记录保存在这台设备的浏览器本地。注册登录后会出现 LLM 配置，个人记录与 LLM 配置（服务商、接口地址、模型名）会同步到云端，换设备登录即可恢复；API key 只保留在这台设备的浏览器本地、绝不随账号同步，AI 请求从你的浏览器直连你选的模型服务商。</p>
-        <p class="visit-count" id="visitCount" hidden>累计访问 <span class="num" id="visitTotal"></span> 次</p>
+        <div class="footer-row">
+          <span class="footer-links">
+            <button type="button" class="link-btn board-footer-btn" id="boardBtnFooter">留言板 · 想要什么功能，留在这里</button>
+            <button type="button" class="link-btn" id="storyBtnFooter">开发者故事</button>
+          </span>
+          <p class="visit-count" id="visitCount" hidden>累计访问 <span class="num" id="visitTotal"></span> 次</p>
+        </div>
       </footer>
     </main>
 
@@ -2665,6 +2701,191 @@ var JOURNEY_SCENES = [
         $('visitCount').hidden = false;
       }).catch(function () { /* 静默：页脚保持不显示计数 */ });
     }
+
+    /* ---------- 留言板：想要什么功能，留在这里 ----------
+       GET /api/board?limit=60（游客可读，最新在前）
+       POST /api/board {text}（需登录，≤300 字，后端做内容检查）
+       DELETE /api/board/<id>（作者或管理员，后端校验）
+       接口不可用时友好降级，不编造留言。 */
+    var boardMessages = [];
+    var boardDraft = '';
+    var BOARD_UNAVAILABLE_MSG = '留言板将在正式网站开启，当前还读不到留言。';
+
+    function sanitizeBoardMessage(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      var text = String(raw.text || '').slice(0, 500);
+      if (!text) return null;
+      return {
+        id: String(raw.id || '').slice(0, 80),
+        author: String(raw.author || '一位朋友').slice(0, 40),
+        text: text,
+        createdAt: String(raw.createdAt || '').slice(0, 40)
+      };
+    }
+    function boardItemHtml(m) {
+      var own = !!(auth && m.author === auth.username);
+      var action = '';
+      if (auth && m.id) {
+        action = '<button type="button" class="board-del" data-board-del="' + esc(m.id) + '" data-label="'
+          + (own ? '删除' : '管理') + '" aria-label="'
+          + (own ? '删除我的留言' : '管理这条留言，作者或管理员可以删除') + '">'
+          + (own ? '删除' : '管理') + '</button>';
+      }
+      return '<article class="board-item"><div class="board-meta">'
+        + '<span class="board-author font-display">' + esc(m.author) + '</span>'
+        + '<span class="board-when">' + esc(fmtFrozenTime(m.createdAt) || String(m.createdAt || '').slice(0, 10)) + '</span>'
+        + action + '</div>'
+        + '<p class="board-text">' + esc(m.text) + '</p></article>';
+    }
+    function renderBoardList(stateHtml) {
+      var box = $('boardList'), head = $('boardListHead');
+      if (!box) return;
+      if (stateHtml) { box.innerHTML = stateHtml; if (head) head.textContent = ''; return; }
+      if (head) head.textContent = boardMessages.length ? '共 ' + boardMessages.length + ' 条 · 最新在前' : '';
+      box.innerHTML = boardMessages.length
+        ? boardMessages.map(boardItemHtml).join('')
+        : '<p class="section-note">还没有留言。想要什么功能，或者只是想对这个小站说句话，写下第一条吧。</p>';
+    }
+    function fetchBoard() {
+      renderBoardList('<p class="section-note">正在翻留言板…</p>');
+      return api('/api/board?limit=60', { auth: false }).then(function (resp) {
+        boardMessages = (Array.isArray(resp.messages) ? resp.messages : [])
+          .map(sanitizeBoardMessage).filter(Boolean);
+        renderBoardList();
+      }).catch(function (e) {
+        boardMessages = [];
+        renderBoardList('<p class="section-note">'
+          + (e && e.unavailable ? BOARD_UNAVAILABLE_MSG : '留言没读出来，稍后再打开试试。') + '</p>');
+      });
+    }
+    /* 违规 / 冻结弹窗关掉后回到留言板，草稿还在 */
+    function boardModeration(e) {
+      if (!handleModerationError(e)) return false;
+      var ok = $('violationOk') || $('frozenOk');
+      if (ok) ok.addEventListener('click', openBoardSheet);
+      return true;
+    }
+    function openBoardSheet() {
+      var html = '<p class="section-note">想要什么功能，或者想对这个小站说什么，留在这里。'
+        + (auth ? '以 <strong>' + esc(auth.username) + '</strong> 的名字留言。' : '登录后就可以留言。') + '</p>'
+        + '<label class="field">写一句<span class="hint">最多 300 字，贴出来大家都能看到。</span>'
+        + '<textarea id="boardText" rows="3" maxlength="300" placeholder="比如：希望能给梦想加一张照片…">'
+        + esc(boardDraft) + '</textarea></label>'
+        + '<div class="board-compose-row"><span class="char-count" id="boardCharCount"></span>'
+        + '<button type="button" class="btn primary" id="boardSend">贴到留言板</button></div>'
+        + '<div class="msg err" id="boardMsg" hidden></div>'
+        + '<p class="board-list-head" id="boardListHead"></p>'
+        + '<div id="boardList"></div>';
+      openSheet('留言板', html);
+      var textEl = $('boardText');
+      function syncCount() {
+        boardDraft = textEl.value;
+        $('boardCharCount').textContent = textEl.value.length + ' / 300';
+      }
+      textEl.addEventListener('input', syncCount);
+      syncCount();
+      function showMsg(text) { var m = $('boardMsg'); if (m) { m.textContent = text; m.hidden = false; } }
+      $('boardSend').addEventListener('click', function () {
+        var text = textEl.value.trim();
+        boardDraft = textEl.value;
+        if (!text) { showMsg('先写一句吧，哪怕只是想要的功能名字。'); textEl.focus(); return; }
+        if (!auth) {
+          pendingAuthAction = function () { openBoardSheet(); };
+          openAuthSheet('login');
+          toast('登录后就可以留言，你写好的话还在。');
+          return;
+        }
+        var btn = $('boardSend');
+        btn.disabled = true; btn.textContent = '正在贴…';
+        api('/api/board', { method: 'POST', body: { text: text } }).then(function (resp) {
+          boardDraft = '';
+          textEl.value = ''; syncCount();
+          btn.disabled = false; btn.textContent = '贴到留言板';
+          var m = sanitizeBoardMessage(resp && resp.message);
+          if (m) {
+            boardMessages = [m].concat(boardMessages.filter(function (x) { return x.id !== m.id; }));
+            renderBoardList();
+          } else {
+            fetchBoard();
+          }
+          toast('留言贴好了，谢谢你。');
+        }).catch(function (e) {
+          btn.disabled = false; btn.textContent = '贴到留言板';
+          if (boardModeration(e)) return;
+          if (e && e.status === 401) { expireAuth(); return; }
+          showMsg(e && e.unavailable ? BOARD_UNAVAILABLE_MSG
+            : ((e && e.message) || '留言没贴上，稍后再试。'));
+        });
+      });
+      $('boardList').addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-board-del]') : null;
+        if (!btn || btn.disabled) return;
+        var id = btn.getAttribute('data-board-del');
+        if (!btn.classList.contains('armed')) {
+          btn.classList.add('armed');
+          btn.textContent = '确认删除？';
+          setTimeout(function () {
+            if (btn.isConnected) {
+              btn.classList.remove('armed');
+              btn.textContent = btn.getAttribute('data-label') || '删除';
+            }
+          }, 3000);
+          return;
+        }
+        btn.disabled = true; btn.textContent = '正在删…';
+        api('/api/board/' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
+          boardMessages = boardMessages.filter(function (x) { return x.id !== id; });
+          renderBoardList();
+          toast('留言删掉了。');
+        }).catch(function (err) {
+          if (err && err.status === 401) { expireAuth(); return; }
+          btn.disabled = false;
+          btn.classList.remove('armed');
+          btn.textContent = btn.getAttribute('data-label') || '删除';
+          if (err && err.status === 403) toast('只有作者或管理员可以删除这条留言。');
+          else if (err && err.unavailable) toast(BOARD_UNAVAILABLE_MSG);
+          else toast((err && err.message) || '没删掉，稍后再试。');
+        });
+      });
+      fetchBoard();
+    }
+    $('boardBtn').addEventListener('click', openBoardSheet);
+    $('boardBtnFooter').addEventListener('click', openBoardSheet);
+
+    /* ---------- 开发者故事 ----------
+       章节维护：往 DEV_STORIES 数组末尾加一章 {date, title, body} 即可。 */
+    var DEV_STORIES = [
+      { date: '2026 年 12 月 19 日', title: '一面墙的开始',
+        body: '最先有的，是一面只属于自己的灵感墙，收集人生中还没有体验过的美好，慢慢贴、慢慢长。配图定下一条规矩：先搜真实照片，搜不到再想别的，不浪费地生成。' },
+      { date: '2026 年 12 月 20 日', title: '把墙打开',
+        body: '私人小墙变成了一个公开网站：先在社区大厅逛一逛，心动的贴到我的小墙，实现了就搬进梦想成真。它部署在腾讯云 EdgeOne 上，数据存在免费的 KV 里。' },
+      { date: '2026 年 12 月 20 日', title: '给访客自己的钥匙',
+        body: '想让 AI 帮忙想美好的人，可以带上自己的 API key。LLM 配置只在登录后出现，文本模型和生图模型分开配置，key 只留在访客自己的浏览器里，绝不随账号同步。' },
+      { date: '2026 年 12 月 20 日', title: '美好会流动',
+        body: '自己的美好可以分享到社区大厅，写明贡献者是谁。别人把你的梦想贴上小墙、又真的实现了，你会收到一封站内消息——美好实现，不一定是自己。' },
+      { date: '2026 年 12 月 20 日', title: '守夜人',
+        body: '大厅打开了，也得有人守夜：暴力、色情、辱骂内容会被直接拒绝，并通知管理员。但不自动封号，冻结由管理员手工确认；管理员还有默认密码初始化和改密码，忘了也能找回来。' },
+      { date: '2026 年 12 月 20 日', title: '去掉 AI 味',
+        body: '原来的两排按钮太像 AI 产品，于是换成杂志刊头：衬线大标题、文字页签、一条细线。标题下加了手绘远行横幅——帆船、越野车、飞机、高山、火车，纯线条，一个字也不要。副题定为「慢慢走，不着急」。' },
+      { date: '2026 年 12 月 20 日', title: '有了自己的门牌',
+        body: '小站有了自定义域名 meihao.xiaoyibao.com.cn，也有了二维码海报：「梦想在，美好人生就在」。页脚从这一天开始，默默记录累计访问。' },
+      { date: '2026 年 12 月 20 日', title: '把话筒递出去',
+        body: '最后加了留言板。想要什么功能，或者想对这个小站说什么，都可以留在这里。故事还在继续，下一章也许就由你来写。' }
+    ];
+    function openStorySheet() {
+      var html = '<p class="section-note">这个小站，是怎样一点点长出来的。</p>'
+        + '<div class="story-list">'
+        + DEV_STORIES.map(function (s) {
+            return '<article class="story-item">'
+              + '<p class="story-date">' + esc(s.date) + '</p>'
+              + '<h3 class="story-title font-display">' + esc(s.title) + '</h3>'
+              + '<p class="story-body">' + esc(s.body) + '</p></article>';
+          }).join('')
+        + '</div>'
+        + '<p class="story-end font-display">未完待续 · 慢慢走，不着急</p>';
+      openSheet('开发者故事', html);
+    }
+    $('storyBtnFooter').addEventListener('click', openStorySheet);
 
     /* ---------- 启动 ---------- */
     loadState();

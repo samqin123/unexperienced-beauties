@@ -647,6 +647,60 @@ export async function onRequest({ request, env }) {
       return json({ ok: true, total });
     }
 
+
+    if (path === "/api/board" && method === "GET") {
+      const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 60, 1), 100);
+      const listed = await store.list({ prefix: "board_", limit: 256 });
+      const keys = (listed?.keys || []).map((k) => k.key).sort().reverse().slice(0, limit);
+      const messages = [];
+      for (const key of keys) {
+        const raw = await store.get(key);
+        if (raw) messages.push(JSON.parse(raw));
+      }
+      return json({ ok: true, messages });
+    }
+
+    if (path === "/api/board" && method === "POST") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录后才能留言" }, 401);
+      if (await rateLimited(store, request, "board")) {
+        return json({ ok: false, error: "留言太频繁，请稍后再试" }, 429);
+      }
+      const body = await parseBody(request);
+      const text = String(body?.text || "").trim().slice(0, 300);
+      if (!text) return json({ ok: false, error: "留言不能为空" }, 400);
+      const frozen = await frozenResponse(store, session.usernameKey);
+      if (frozen) return frozen;
+      const violation = await checkModeration(store, env, session, [text]);
+      if (violation) return violation;
+      const rawUser = await store.get(await userRecordKey(session.usernameKey));
+      const author = rawUser ? JSON.parse(rawUser).username : session.usernameKey;
+      const now = Date.now();
+      const id = randomHex(8);
+      const message = { id, author, text, createdAt: new Date(now).toISOString() };
+      await store.put(`board_${String(now).padStart(13, "0")}_${id}`, JSON.stringify(message));
+      return json({ ok: true, message });
+    }
+
+    if (path.startsWith("/api/board/") && method === "DELETE") {
+      const session = await requireUser(store, request);
+      if (!session) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
+      const id = decodeURIComponent(path.slice("/api/board/".length));
+      if (!/^[a-z0-9]{8,32}$/i.test(id)) return json({ ok: false, error: "留言不存在" }, 404);
+      const listed = await store.list({ prefix: "board_", limit: 256 });
+      const key = (listed?.keys || []).map((k) => k.key).find((k) => k.endsWith(`_${id}`));
+      if (!key) return json({ ok: false, error: "留言不存在" }, 404);
+      const raw = await store.get(key);
+      const message = raw ? JSON.parse(raw) : null;
+      const admin = String(env?.ADMIN_USERNAME || "").trim().toLowerCase();
+      const isAuthor = message && message.author.toLowerCase() === session.usernameKey;
+      if (!isAuthor && session.usernameKey !== admin) {
+        return json({ ok: false, error: "只有作者或管理员可以删除" }, 403);
+      }
+      await store.delete(key);
+      return json({ ok: true });
+    }
+
     return json({ ok: false, error: "接口不存在" }, 404);
   } catch (err) {
     return json({ ok: false, error: "服务器开小差了，请稍后再试" }, 500);
