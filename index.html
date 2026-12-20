@@ -13,14 +13,14 @@
         --bg: #ece5d6; --surface: #f6f1e6; --text: #29241c; --dim: #7c7261;
         --border: #d6cbb4; --accent: #a8432a; --on-accent: #fdf6ec;
         --paper: #fbf7ee; --paper-text: #33302a; --paper-dim: #7d7462;
-        --tape: rgba(232, 196, 140, 0.75); --ok: #2e7d4f; --err: #b3261e;
+        --tape: rgba(232, 196, 140, 0.75); --ok: #2e7d4f; --err: #b3261e; --teal: #38686a;
       }
       @media (prefers-color-scheme: dark) {
         :root {
           --bg: #1d1a15; --surface: #282219; --text: #f0e9da; --dim: #aa9d86;
           --border: #423a2c; --accent: #d97e5a; --on-accent: #2c1509;
           --paper: #f6f1e7; --paper-text: #33302a; --paper-dim: #7d7462;
-          --tape: rgba(232, 196, 140, 0.8); --ok: #7bc79a; --err: #f0a49e;
+          --tape: rgba(232, 196, 140, 0.8); --ok: #7bc79a; --err: #f0a49e; --teal: #82b8b4;
         }
       }
       * { box-sizing: border-box; }
@@ -42,6 +42,33 @@
       h1 { font-size: 2.1rem; line-height: 1.15; margin: .35rem 0 0; font-weight: 600; letter-spacing: .01em; }
       @media (min-width: 640px) { h1 { font-size: 2.7rem; } }
       .sub { margin: .55rem 0 0; font-size: .85rem; color: var(--dim); }
+      /* 手绘远行图：刊头下的一条插画带，点击换一幅 */
+      .journey { display: block; width: 100%; margin-top: 1.15rem; padding: 0; border: none; background: none; color: var(--text); text-align: left; }
+      .journey-art { display: block; height: 6.75rem; transition: opacity .32s ease;
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+        mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+      @media (max-width: 639px) { .journey-art { height: 5.25rem; } }
+      .journey.fading .journey-art { opacity: 0; }
+      .journey-art svg { display: block; width: 100%; height: 100%; }
+      .journey-art .ink { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .journey-art .thin { stroke-width: 1.6; }
+      .journey-art .thick { stroke-width: 2.8; }
+      .journey-art .faint { opacity: .38; }
+      .journey-art .accent { stroke: var(--accent); }
+      .journey-art .teal { stroke: var(--teal); }
+      .journey-art .fill-soft { fill: var(--surface); }
+      .journey-art .fill-bg { fill: var(--bg); }
+      .journey-art .fill-accent { fill: var(--accent); stroke: none; }
+      .journey-art .fill-teal { fill: var(--teal); stroke: none; }
+      .journey-art .dash { stroke-dasharray: 1 7; }
+      .journey-art .sign-text { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", SimSun, serif; font-size: 12.5px; letter-spacing: 2px; fill: currentColor; }
+      .journey-art .sign-text.small { font-size: 10.5px; }
+      .journey-cap { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-top: .2rem; }
+      .journey-label { font-size: .82rem; letter-spacing: .16em; color: var(--dim); }
+      .journey-hint { font-size: .72rem; letter-spacing: .08em; color: var(--dim); opacity: .7; white-space: nowrap; }
+      .journey:hover .journey-hint { color: var(--accent); opacity: 1; }
+      .journey:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+      @media (prefers-reduced-motion: reduce) { .journey-art { transition: none; } }
       .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1.1rem; padding-bottom: .35rem; }
       .pill-btn {
         display: inline-flex; align-items: center; gap: .38rem; border: none; background: none;
@@ -54,7 +81,7 @@
       .dot { width: .45rem; height: .45rem; border-radius: 50%; background: var(--dim); flex: none; }
       .dot.on { background: var(--ok); }
       /* 工具栏一行：左文字页签，右一个主按钮 + 文字次级动作 */
-      .toolbar { margin-top: 1.35rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1.5rem; }
+      .toolbar { margin-top: 1.1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1.5rem; }
       nav.tabs { display: flex; gap: 1.4rem; }
       .tab {
         border: none; background: none; padding: .55rem .05rem .7rem; font-size: 1rem; font-weight: 600;
@@ -264,6 +291,232 @@
             </span>
           </div>
         </div>
+
+        <button type="button" class="journey" id="journeyBtn" title="点一下，换个远方" aria-label="手绘远行图，点击换一幅">
+          <span class="journey-art" id="journeyArt" aria-hidden="true"></span>
+          <span class="journey-cap">
+            <span class="journey-label font-display" id="journeyLabel"></span>
+            <span class="journey-hint">点一下，换个远方</span>
+          </span>
+        </button>
+        <script>
+        (function () {
+          'use strict';
+/* 手绘远行图：内嵌 SVG 线条场景，墨色 + 朱砂/黛青点缀 */
+function jGull(x, y, s) {
+  return '<path class="ink thin" d="M' + x + ' ' + y + ' q' + 7 * s + ' ' + -7 * s + ' ' + 14 * s + ' 0 q' + 7 * s + ' ' + -7 * s + ' ' + 14 * s + ' 0"/>';
+}
+function jSun(x, y, r) {
+  var rays = '', a, x1, y1, x2, y2;
+  for (var i = 0; i < 8; i++) {
+    a = i * Math.PI / 4 + 0.35;
+    x1 = x + Math.cos(a) * (r + 5); y1 = y + Math.sin(a) * (r + 5);
+    x2 = x + Math.cos(a) * (r + 11); y2 = y + Math.sin(a) * (r + 11);
+    rays += '<path class="ink accent thin" d="M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' L' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+  }
+  return rays + '<circle class="ink accent" cx="' + x + '" cy="' + y + '" r="' + r + '"/>';
+}
+function jPine(x, y, s, cls) {
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+    '<path class="ink ' + (cls || '') + '" d="M0 -36 L11 -15 H5 L15 1 H-15 L-5 -15 H-11 Z"/>' +
+    '<path class="ink ' + (cls || '') + '" d="M0 1 V10"/></g>';
+}
+function jCloud(x, y, s, cls) {
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+    '<path class="ink fill-soft ' + (cls || '') + '" d="M-46 12 q-17 1 -16 -11 q1 -11 15 -12 q3 -14 20 -15 q15 -1 21 11 q15 -3 20 8 q4 12 -10 16 q-28 5 -50 3 Z"/></g>';
+}
+function jWave(x, y, n, cls) {
+  var d = 'M' + x + ' ' + y + ' q14 -7 28 0';
+  for (var i = 1; i < n; i++) d += ' t28 0';
+  return '<path class="ink ' + (cls || '') + '" d="' + d + '"/>';
+}
+function jGrass(x, y) {
+  return '<path class="ink thin faint" d="M' + x + ' ' + y + ' q-2 -9 -7 -13 M' + (x + 5) + ' ' + y + ' q0 -10 3 -15 M' + (x + 10) + ' ' + y + ' q3 -8 8 -11"/>';
+}
+
+var JOURNEY_SCENES = [
+  {
+    label: '乘风，去海上',
+    art: function () {
+      return jSun(716, 34, 13) + jGull(196, 30, 1) + jGull(342, 34, 0.7) + jGull(648, 54, 0.8) +
+        /* 远岛与灯塔 */
+        '<g transform="translate(110 0)">' +
+        '<path class="ink thin" d="M24 108 q72 -26 152 -8 q34 8 58 7"/>' +
+        '<path class="ink fill-soft" d="M112 98 L117 68 H131 L136 98 Z"/>' +
+        '<path class="ink accent thin" d="M115 84 H133 M113.5 92 H134.5"/>' +
+        '<path class="ink fill-soft" d="M114 68 h20 l-4 -9 h-12 Z"/>' +
+        '<circle class="fill-accent" cx="124" cy="63" r="2.6"/>' +
+        '<path class="ink thin faint dash" d="M136 60 L196 46 M136 66 L192 72"/>' + '</g>' +
+        '<path class="ink thin faint" d="M742 108 q80 -20 194 -6"/>' +
+        /* 海面波浪 */
+        jWave(36, 114, 8, 'teal thin') + jWave(660, 116, 9, 'teal thin') +
+        jWave(90, 128, 6, 'thin faint') + jWave(620, 130, 7, 'thin faint') +
+        jWave(300, 136, 4, 'teal thin faint') + jWave(560, 137, 5, 'thin faint') +
+        /* 帆船 */
+        '<path class="ink fill-soft" d="M462 30 Q422 58 408 90 L462 90 Z"/>' +
+        '<path class="ink fill-soft" d="M478 22 Q532 56 536 90 L478 90 Z"/>' +
+        '<path class="ink thin faint" d="M488 38 Q516 60 521 85"/>' +
+        '<path class="ink" d="M470 96 V16"/>' +
+        '<path class="fill-accent" d="M470 15 l21 5.5 L470 26 Z"/>' +
+        '<path class="ink fill-soft" d="M396 94 L544 94 L522 115 Q470 126 419 115 Z"/>' +
+        '<path class="ink accent thin" d="M407 103 Q470 110 533 103"/>' +
+        '<circle class="ink thin" cx="448" cy="108" r="3"/><circle class="ink thin" cx="472" cy="110" r="3"/><circle class="ink thin" cx="496" cy="108" r="3"/>' +
+        '<path class="ink thin faint dash" d="M392 112 q-46 6 -92 1"/>' +
+        /* 浮标 */
+        '<path class="ink accent" d="M656 106 L682 106 L675 119 H663 Z"/><path class="ink accent thin" d="M669 106 V94"/><circle class="fill-accent" cx="669" cy="91" r="3"/>';
+    }
+  },
+  {
+    label: '沿着路，一直开',
+    art: function () {
+      return jSun(224, 34, 12) + jGull(700, 28, 0.9) + jGull(756, 44, 0.65) +
+        '<path class="ink thin faint" d="M0 94 Q170 42 340 78 T706 68 T960 86"/>' +
+        '<path class="ink thin faint dash teal" d="M762 58 q-74 4 -62 24 q10 17 -46 21 q-42 3 -62 13"/>' +
+        jPine(252, 84, 0.65, 'thin faint') + jPine(862, 90, 0.8, 'thin faint') +
+        '<path class="ink" d="M0 119 Q240 112 480 118 T960 117"/>' +
+        '<path class="ink thin faint dash" d="M30 130 H930"/>' +
+        jGrass(150, 120) + jGrass(660, 121) + jGrass(872, 120) +
+        /* 尘土 */
+        '<circle class="ink thin faint" cx="366" cy="112" r="4.5"/><circle class="ink thin faint" cx="346" cy="104" r="6.5"/><circle class="ink thin faint" cx="322" cy="112" r="4"/>' +
+        '<path class="ink thin faint" d="M360 94 h-30 M372 118 h-36"/>' +
+        /* 越野车 */
+        '<path class="ink fill-soft" d="M390 108 V62 Q390 54 398 53 L436 52 L448 36 Q451 31 459 31 L532 31 Q539 31 543 37 L556 54 L586 60 Q596 62 596 72 V108 H569 A21 21 0 0 0 527 108 H466 A21 21 0 0 0 424 108 Z"/>' +
+        '<path class="ink thin" d="M458 39 L492 39 L492 58 L446 58 Z M500 39 L530 39 L542 58 L500 58 Z"/>' +
+        '<path class="ink thin" d="M456 25 H536 M464 25 v6 M528 25 v6"/>' +
+        '<path class="ink accent thin" d="M480 25 V17 Q480 11 487 11 H509 Q516 11 516 17 V25 M498 11 V25"/>' +
+        '<path class="ink accent thin" d="M395 88 Q493 93 591 88"/>' +
+        '<path class="ink thin faint" d="M452 64 V100 M498 64 V100 M486 71 h8"/>' +
+        '<circle class="fill-accent" cx="590" cy="74" r="3.6"/>' +
+        '<circle class="ink fill-soft" cx="387" cy="77" r="11"/><circle class="ink thin" cx="387" cy="77" r="4"/>' +
+        '<circle class="ink thick fill-soft" cx="445" cy="108" r="17"/><circle class="ink thin" cx="445" cy="108" r="6"/>' +
+        '<circle class="ink thick fill-soft" cx="548" cy="108" r="17"/><circle class="ink thin" cx="548" cy="108" r="6"/>' +
+        /* 路牌 */
+        '<path class="ink" d="M688 119 V56"/>' +
+        '<path class="ink fill-soft" d="M688 60 H732 l11 8 -11 8 H688 Z"/>' +
+        '<text class="sign-text" x="710" y="72.5" text-anchor="middle">远方</text>' +
+        '<path class="ink fill-soft thin" d="M688 84 H652 l-10 7 10 7 H688 Z"/>' +
+        '<text class="sign-text small" x="670" y="95.5" text-anchor="middle">回家</text>' +
+        /* 仙人掌 */
+        '<path class="ink teal" d="M896 119 V74 M896 92 q-16 2 -15 -14 M896 84 q15 1 14 -13"/>';
+    }
+  },
+  {
+    label: '云上也有一条路',
+    art: function () {
+      var win = '';
+      for (var i = 0; i < 8; i++) win += '<circle class="ink thin" cx="' + (436 + i * 23) + '" cy="61" r="3.1"/>';
+      return jSun(724, 34, 12) + jGull(300, 26, 0.8) +
+        '<path class="ink thin faint" d="M0 134 L130 108 L250 128 L390 104 L540 128 L700 106 L840 128 L960 110"/>' +
+        jCloud(232, 40, 0.95) + jCloud(716, 96, 0.8, 'thin') +
+        /* 航迹 */
+        '<path class="ink teal dash" d="M346 74 Q262 88 212 68 Q162 48 118 68 Q78 86 34 76"/>' +
+        '<path class="ink thin faint dash" d="M348 84 Q268 98 220 80"/>' +
+        /* 飞机 */
+        '<path class="ink fill-soft thin" d="M506 49 L538 27 Q545 22 545 31 L531 49 Z"/>' +
+        '<path class="ink fill-soft" d="M374 52 L348 23 Q345 16 354 17 L394 23 L402 50 Z"/>' +
+        '<path class="ink accent thin" d="M358 30 L398 35"/>' +
+        '<path class="ink fill-soft" d="M350 67 Q350 52 382 50 L556 46 Q622 45 649 58 Q661 64 648 70 Q620 81 554 79 L386 78 Q352 77 350 67 Z"/>' +
+        '<path class="ink accent thin" d="M358 71 Q500 78 642 65"/>' +
+        win +
+        '<path class="ink thin" d="M614 52 q17 2 26 10 l-26 2 Z"/>' +
+        '<path class="ink fill-soft" d="M494 76 L453 110 Q448 117 458 116 L508 105 L526 76 Z"/>' +
+        '<ellipse class="ink fill-soft thin" cx="484" cy="93" rx="15" ry="7.5"/>' +
+        '<path class="ink fill-soft thin" d="M368 75 L338 90 Q334 95 342 95 L380 87 Z"/>' +
+        jCloud(150, 116, 1.05) + jCloud(826, 122, 0.85, 'thin') + jCloud(636, 20, 0.5, 'thin faint');
+    }
+  },
+  {
+    label: '山那边，还是山',
+    art: function () {
+      return jSun(724, 32, 12) + jGull(300, 28, 0.85) + jGull(556, 24, 0.65) +
+        jCloud(234, 36, 0.8, 'thin') +
+        '<path class="ink thin faint" d="M0 110 L122 52 L212 90 L332 38 L452 86 L572 46 L692 92 L812 42 L960 98"/>' +
+        '<path class="ink thin faint" d="M312 54 l11 -9 8 8 10 -10 11 11 M552 60 l11 -8 9 7 10 -9 10 10 M792 56 l11 -8 9 8 10 -10 10 10"/>' +
+        '<path class="fill-bg" d="M0 126 L152 70 L262 110 L422 58 L562 112 L722 66 L842 110 L960 80 L960 142 L0 142 Z"/>' +
+        '<path class="ink" d="M0 126 L152 70 L262 110 L422 58 L562 112 L722 66 L842 110 L960 80"/>' +
+        '<path class="ink teal dash thin" d="M338 130 q46 -8 36 -28 q-8 -17 15 -25 q17 -6 29 -15"/>' +
+        '<path class="ink" d="M422 58 V41"/><path class="fill-accent" d="M422 41 l17 4.5 L422 50 Z"/>' +
+        jPine(118, 108, 0.9) + jPine(196, 118, 0.7) + jPine(642, 108, 0.85) + jPine(756, 98, 0.65) + jPine(832, 120, 0.8) +
+        /* 帐篷 */
+        '<path class="ink fill-soft" d="M262 130 L292 102 L322 130 Z"/>' +
+        '<path class="ink thin" d="M281 130 L292 114 L303 130 Z"/>' +
+        '<path class="ink thin" d="M292 102 V92"/><path class="fill-accent" d="M292 92 l12 3.5 L292 99 Z"/>' +
+        jWave(676, 134, 6, 'teal thin') + jWave(96, 136, 5, 'thin faint');
+    }
+  },
+  {
+    label: '下一站，未知',
+    art: function () {
+      var ties = '';
+      for (var x = 36; x < 940; x += 34) ties += '<path class="ink thin faint" d="M' + x + ' 124 v8"/>';
+      return jSun(748, 32, 12) + jGull(640, 26, 0.8) +
+        '<path class="ink thin faint" d="M0 96 Q180 48 360 80 T720 72 T960 88"/>' +
+        jPine(196, 92, 0.7, 'thin faint') + jPine(772, 94, 0.85, 'thin faint') +
+        /* 站牌 */
+        '<path class="ink thin" d="M218 124 V82"/>' +
+        '<rect class="ink fill-soft" x="184" y="58" width="68" height="24" rx="3"/>' +
+        '<text class="sign-text" x="218" y="74.5" text-anchor="middle">远方站</text>' +
+        /* 烟 */
+        '<g transform="translate(30 0)">' +
+        '<circle class="ink thin faint" cx="540" cy="33" r="6"/><circle class="ink thin faint" cx="521" cy="23" r="9"/><circle class="ink thin faint" cx="495" cy="15" r="12"/>' +
+        /* 车厢 */
+        '<path class="ink fill-soft" d="M238 58 H374 V100 H238 Z"/>' +
+        '<path class="ink thin" d="M231 58 Q306 50 381 58"/>' +
+        '<rect class="ink thin" x="254" y="68" width="23" height="18" rx="4"/><rect class="ink thin" x="293" y="68" width="23" height="18" rx="4"/><rect class="ink thin" x="332" y="68" width="23" height="18" rx="4"/>' +
+        '<path class="ink accent thin" d="M242 93 H370"/>' +
+        '<circle class="ink fill-soft" cx="270" cy="110" r="11"/><circle class="ink fill-soft" cx="344" cy="110" r="11"/>' +
+        /* 机车 */
+        '<path class="ink fill-soft" d="M392 40 H448 V100 H392 Z"/>' +
+        '<path class="ink thin" d="M385 40 H455"/>' +
+        '<rect class="ink thin" x="403" y="50" width="32" height="26" rx="4"/>' +
+        '<path class="ink fill-soft" d="M448 62 H546 Q568 62 568 79 Q568 96 546 96 H448 Z"/>' +
+        '<path class="ink fill-soft" d="M528 62 V43 h16 v19 M523 43 h26"/>' +
+        '<path class="ink thin" d="M484 62 q11 -15 24 0 M462 62 v34 M512 62 v34"/>' +
+        '<path class="ink accent thin" d="M452 88 H562"/>' +
+        '<path class="ink fill-soft" d="M564 96 L600 116 H558 Z"/><path class="ink thin faint" d="M570 100 L592 114 M562 106 L580 115"/>' +
+        '<circle class="ink thick fill-soft" cx="472" cy="108" r="15"/><circle class="ink thin" cx="472" cy="108" r="5.5"/>' +
+        '<circle class="ink thick fill-soft" cx="518" cy="108" r="15"/><circle class="ink thin" cx="518" cy="108" r="5.5"/>' +
+        '<path class="ink accent thin" d="M472 108 H518"/>' +
+        '<circle class="ink fill-soft" cx="562" cy="113" r="10"/>' +
+        '</g>' +
+        /* 信号灯 */
+        '<path class="ink thin" d="M712 124 V62 M712 96 h14 M712 108 h14"/>' +
+        '<circle class="ink fill-soft thin" cx="712" cy="54" r="9"/><circle class="fill-teal" cx="712" cy="54" r="3.6"/>' +
+        /* 铁轨 */
+        '<path class="ink" d="M0 124 H960"/>' + ties + '<path class="ink thin faint" d="M0 132 H960"/>' +
+        jGrass(660, 124) + jGrass(828, 124);
+    }
+  }
+];
+
+
+      var journeyBtn = document.getElementById('journeyBtn');
+      var journeyArt = document.getElementById('journeyArt');
+      var journeyLabel = document.getElementById('journeyLabel');
+      var journeyCur = Math.floor(Math.random() * JOURNEY_SCENES.length);
+      var journeyBusy = false;
+      function journeyShow(i) {
+        journeyCur = i;
+        journeyArt.innerHTML = '<svg viewBox="0 0 960 140" preserveAspectRatio="xMidYMid slice" focusable="false" aria-hidden="true">' + JOURNEY_SCENES[i].art() + '</svg>';
+        journeyLabel.textContent = JOURNEY_SCENES[i].label;
+        journeyBtn.setAttribute('aria-label', '手绘远行图：' + JOURNEY_SCENES[i].label + '。点击换一幅');
+      }
+      journeyShow(journeyCur);
+      journeyBtn.addEventListener('click', function () {
+        if (journeyBusy) return;
+        var next = journeyCur;
+        while (next === journeyCur) next = Math.floor(Math.random() * JOURNEY_SCENES.length);
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { journeyShow(next); return; }
+        journeyBusy = true;
+        journeyBtn.classList.add('fading');
+        setTimeout(function () {
+          journeyShow(next);
+          journeyBtn.classList.remove('fading');
+          journeyBusy = false;
+        }, 200);
+      });
+        })();
+        </script>
 
         <div class="toolbar">
           <nav class="tabs" aria-label="三段分区">
