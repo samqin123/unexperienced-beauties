@@ -10,15 +10,15 @@
     <style>
       :root {
         color-scheme: light dark;
-        --bg: #e9e4f0; --surface: #f4f0fa; --text: #2b2438; --dim: #6f6588;
-        --border: #d8d0e6; --accent: #c96f3b; --on-accent: #fff7ee;
+        --bg: #ece5d6; --surface: #f6f1e6; --text: #29241c; --dim: #7c7261;
+        --border: #d6cbb4; --accent: #a8432a; --on-accent: #fdf6ec;
         --paper: #fbf7ee; --paper-text: #33302a; --paper-dim: #7d7462;
         --tape: rgba(232, 196, 140, 0.75); --ok: #2e7d4f; --err: #b3261e;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #17141f; --surface: #221d2e; --text: #f3efe8; --dim: #a79fc0;
-          --border: #38304c; --accent: #e8a87c; --on-accent: #2b1a0e;
+          --bg: #1d1a15; --surface: #282219; --text: #f0e9da; --dim: #aa9d86;
+          --border: #423a2c; --accent: #d97e5a; --on-accent: #2c1509;
           --paper: #f6f1e7; --paper-text: #33302a; --paper-dim: #7d7462;
           --tape: rgba(232, 196, 140, 0.8); --ok: #7bc79a; --err: #f0a49e;
         }
@@ -35,43 +35,70 @@
       .font-display { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif; }
       main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 6rem; }
       @media (min-width: 640px) { main { padding-left: 1.5rem; padding-right: 1.5rem; } }
-      header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
-      .kicker { display: flex; align-items: center; gap: .4rem; font-size: .875rem; color: var(--dim); margin: 0; }
-      h1 { font-size: 1.9rem; line-height: 1.2; margin: .3rem 0 0; font-weight: 600; }
-      @media (min-width: 640px) { h1 { font-size: 2.3rem; } }
-      .sub { margin: .5rem 0 0; font-size: .875rem; color: var(--dim); }
-      .top-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+      /* 刊头：杂志式标题 + 文字动作，细线分隔，无胶囊无投影 */
+      header.top { border-bottom: 1px solid var(--border); padding-bottom: 0; }
+      .masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 2rem; }
+      .kicker { font-size: .78rem; letter-spacing: .22em; color: var(--dim); margin: 0; }
+      h1 { font-size: 2.1rem; line-height: 1.15; margin: .35rem 0 0; font-weight: 600; letter-spacing: .01em; }
+      @media (min-width: 640px) { h1 { font-size: 2.7rem; } }
+      .sub { margin: .55rem 0 0; font-size: .85rem; color: var(--dim); }
+      .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1.1rem; padding-bottom: .35rem; }
       .pill-btn {
-        display: inline-flex; align-items: center; gap: .45rem; border: 1px solid var(--border);
-        background: var(--surface); color: var(--text); border-radius: 999px;
-        padding: .5rem 1rem; font-size: .875rem; font-weight: 500;
+        display: inline-flex; align-items: center; gap: .38rem; border: none; background: none;
+        color: var(--dim); padding: .45rem .1rem; font-size: .875rem; font-weight: 500;
+        border-bottom: 1px solid transparent; border-radius: 0;
       }
-      .pill-btn:hover { border-color: var(--accent); }
-      .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--dim); flex: none; }
+      .pill-btn:hover { color: var(--text); border-bottom-color: var(--accent); }
+      .pill-btn:focus-visible, .tab:focus-visible, .chip:focus-visible,
+      .primary-btn:focus-visible, .text-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .dot { width: .45rem; height: .45rem; border-radius: 50%; background: var(--dim); flex: none; }
       .dot.on { background: var(--ok); }
-      section.actions { margin-top: 1.5rem; display: flex; flex-direction: column; gap: .75rem; }
-      @media (min-width: 640px) { section.actions { flex-direction: row; } }
-      .big-btn { flex: 1; border-radius: 1.5rem; padding: 1.2rem 1.5rem; text-align: left; border: 1px solid transparent; }
-      .big-btn .t { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; font-weight: 600; }
-      .big-btn .d { display: block; margin-top: .3rem; font-size: .875rem; opacity: .88; line-height: 1.5; }
-      .big-accent { background: var(--accent); color: var(--on-accent); box-shadow: 0 14px 30px rgba(120,60,20,.32); flex: 2; }
-      .big-accent:hover { filter: brightness(1.05); }
-      .big-plain { background: var(--surface); color: var(--text); border-color: var(--border); }
-      .big-plain:hover { border-color: var(--accent); }
-      .big-plain .t { font-size: 1.1rem; }
-      .big-plain .d { color: var(--dim); opacity: 1; }
-      .ai-six-row { margin-top: .75rem; }
+      /* 工具栏一行：左文字页签，右一个主按钮 + 文字次级动作 */
+      .toolbar { margin-top: 1.35rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1.5rem; }
+      nav.tabs { display: flex; gap: 1.4rem; }
+      .tab {
+        border: none; background: none; padding: .55rem .05rem .7rem; font-size: 1rem; font-weight: 600;
+        color: var(--dim); display: inline-flex; align-items: baseline; gap: .32rem;
+        border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 0;
+      }
+      .tab:hover { color: var(--text); }
+      .tab[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); }
+      .tab-count { font-size: .72rem; font-weight: 500; color: var(--dim); font-variant-numeric: tabular-nums; }
+      .tab[aria-pressed="true"] .tab-count { color: var(--accent); }
+      .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .9rem; padding-bottom: .45rem; }
+      .primary-btn {
+        display: inline-flex; align-items: center; gap: .3rem; border: none; border-radius: 6px;
+        background: var(--text); color: var(--bg); padding: .55rem 1.05rem;
+        font-size: .9rem; font-weight: 600; line-height: 1;
+      }
+      .primary-btn:hover { background: var(--accent); color: var(--on-accent); }
+      .text-action {
+        display: inline-flex; align-items: center; gap: .35rem; border: none; background: none;
+        color: var(--dim); padding: .55rem .05rem; font-size: .875rem; font-weight: 500;
+        border-bottom: 1px solid transparent; border-radius: 0;
+      }
+      .text-action:hover { color: var(--text); border-bottom-color: var(--accent); }
+      .action-sep { color: var(--border); font-size: .8rem; user-select: none; }
+      @media (max-width: 639px) {
+        .toolbar { flex-direction: column; align-items: stretch; }
+        nav.tabs { gap: 1.15rem; }
+        .tab { font-size: .95rem; }
+        .actions { padding: .35rem 0 .8rem; gap: .1rem .6rem; }
+        .primary-btn { padding: .55rem .8rem; font-size: .87rem; }
+        .text-action { font-size: .84rem; }
+        .action-sep { display: none; }
+        .chip { padding: .38rem .58rem; }
+        .top-actions { padding-bottom: 0; }
+      }
       .link-btn { background: none; border: none; color: var(--dim); font-size: .875rem; padding: .4rem .2rem; text-decoration: underline; text-underline-offset: 4px; }
       .link-btn:hover { color: var(--text); }
-      nav.tabs { margin-top: 1.75rem; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .35rem; background: var(--surface); border: 1px solid var(--border); border-radius: 1.1rem; padding: .35rem; }
-      .tab { border: none; border-radius: .85rem; padding: .65rem .4rem; font-size: .95rem; font-weight: 600; background: none; color: var(--dim); display: flex; align-items: center; justify-content: center; gap: .4rem; flex-wrap: wrap; }
-      .tab[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 16px rgba(120,60,20,.28); }
-      .tab-count { font-size: .72rem; font-weight: 600; line-height: 1; border-radius: 999px; padding: .22rem .45rem; background: var(--bg); color: var(--dim); }
-      .tab[aria-pressed="true"] .tab-count { background: rgba(255,255,255,.28); color: inherit; }
-      .journey { margin: .7rem 0 0; text-align: center; font-size: .8125rem; color: var(--dim); letter-spacing: .02em; }
-      .chips { margin-top: 1.1rem; display: flex; flex-wrap: wrap; gap: .5rem; }
-      .chip { border: none; border-radius: 999px; padding: .4rem .8rem; font-size: .8125rem; background: var(--surface); color: var(--dim); }
-      .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+      .chips { margin-top: .9rem; display: flex; flex-wrap: wrap; gap: .2rem .35rem; }
+      .chip {
+        border: none; background: none; border-radius: 999px; padding: .38rem .75rem;
+        font-size: .85rem; color: var(--dim);
+      }
+      .chip:hover { color: var(--text); }
+      .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
       h2.section { font-size: 1.25rem; font-weight: 600; margin: 2rem 0 0; display: flex; align-items: center; gap: .5rem; }
       .section-note { margin: .35rem 0 0; font-size: .875rem; color: var(--dim); line-height: 1.6; }
       .masonry { margin-top: 1.4rem; columns: 2; column-gap: 1rem; }
@@ -207,56 +234,50 @@
   <body>
     <main>
       <header class="top">
-        <div>
-          <p class="kicker"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>慢慢收集，不着急</p>
-          <h1 class="font-display">还没遇见的美好</h1>
-          <p class="sub" id="countLine" role="status"></p>
-        </div>
-        <div class="top-actions">
-          <button type="button" class="pill-btn" id="drawBtn">
-            <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h4l10-12h4"/><path d="m18 4 2 2-2 2"/><path d="M2 6h4l2.5 3"/><path d="M13.5 15 16 18h4"/><path d="m18 16 2 2-2 2"/></svg>
-            今天抽一张
-          </button>
-          <span class="account-wrap">
-            <button type="button" class="pill-btn" id="accountBtn" aria-label="注册或登录，同步你的记录">
-              <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
-              <span id="accountBtnText">注册 / 登录</span>
-              <span class="sync-dot" id="syncDot" hidden aria-hidden="true"></span>
-              <span class="sync-label" id="syncLabel" hidden></span>
+        <div class="masthead">
+          <div>
+            <p class="kicker">慢慢收集，不着急</p>
+            <h1 class="font-display">还没遇见的美好</h1>
+            <p class="sub" id="countLine" role="status"></p>
+          </div>
+          <div class="top-actions">
+            <button type="button" class="pill-btn" id="msgBtn" aria-label="打开站内消息" hidden>
+              <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              <span>消息</span>
+              <span class="msg-badge" id="msgBadge" hidden></span>
             </button>
-            <button type="button" class="pill-btn" id="logoutBtn" hidden>退出</button>
-          </span>
-          <button type="button" class="pill-btn" id="msgBtn" aria-label="打开站内消息" hidden>
-            <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-            <span>消息</span>
-            <span class="msg-badge" id="msgBadge" hidden></span>
-          </button>
-          <button type="button" class="pill-btn" id="llmBtn" aria-label="打开 LLM 配置" hidden>
-            <span class="dot" id="llmDot" aria-hidden="true"></span>
-            <span id="llmBtnText">LLM 配置</span>
-          </button>
+            <button type="button" class="pill-btn" id="llmBtn" aria-label="打开 LLM 配置" hidden>
+              <span class="dot" id="llmDot" aria-hidden="true"></span>
+              <span id="llmBtnText">LLM 配置</span>
+            </button>
+            <span class="account-wrap">
+              <button type="button" class="pill-btn" id="accountBtn" aria-label="注册或登录，同步你的记录">
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+                <span id="accountBtnText">注册 / 登录</span>
+                <span class="sync-dot" id="syncDot" hidden aria-hidden="true"></span>
+                <span class="sync-label" id="syncLabel" hidden></span>
+              </button>
+              <button type="button" class="pill-btn" id="logoutBtn" hidden>退出</button>
+            </span>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <nav class="tabs" aria-label="三段分区">
+            <button type="button" class="tab" id="tabHall" aria-pressed="true">社区大厅</button>
+            <button type="button" class="tab" id="tabMine" aria-pressed="false">我的小墙</button>
+            <button type="button" class="tab" id="tabDream" aria-pressed="false">梦想成真</button>
+          </nav>
+          <div class="actions" aria-label="玩一玩">
+            <button type="button" class="primary-btn" id="aiCardBtn" aria-label="写一句，做成一张卡片">＋ 写一句</button>
+            <button type="button" class="text-action" id="randomSixBtn" aria-label="随机来 6 个美好，从墙上撒一把新的灵感">随机来 6 个</button>
+            <span class="action-sep" aria-hidden="true">·</span>
+            <button type="button" class="text-action" id="drawBtn">今天抽一张</button>
+            <span class="action-sep" aria-hidden="true">·</span>
+            <button type="button" class="text-action" id="aiSixBtn" aria-label="让 AI 想 6 个全新的美好（注册后配自己的 API key）">AI 想 6 个</button>
+          </div>
         </div>
       </header>
-
-      <section class="actions" aria-label="玩一玩">
-        <button type="button" class="big-btn big-accent" id="randomSixBtn">
-          <span class="t">
-            <svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/></svg>
-            随机来 6 个美好
-          </span>
-          <span class="d">从墙上撒一把新的灵感，慢慢挑，喜欢的贴到你的小墙上</span>
-        </button>
-        <button type="button" class="big-btn big-plain" id="aiCardBtn">
-          <span class="t">
-            <svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>
-            写一句，AI 做卡片
-          </span>
-          <span class="d">你写下念头，AI 拟标题配照片；也可以自己动手做一张</span>
-        </button>
-      </section>
-      <div class="ai-six-row">
-        <button type="button" class="link-btn" id="aiSixBtn">让 AI 想 6 个全新的美好（注册后配自己的 API key）→</button>
-      </div>
 
       <section id="handSection" hidden aria-label="这一把美好">
         <h2 class="section font-display" id="handTitle">这一把美好</h2>
@@ -264,12 +285,6 @@
         <div class="masonry" id="handGrid"></div>
       </section>
 
-      <nav class="tabs" aria-label="三段分区">
-        <button type="button" class="tab" id="tabHall" aria-pressed="true">社区大厅</button>
-        <button type="button" class="tab" id="tabMine" aria-pressed="false">我的小墙</button>
-        <button type="button" class="tab" id="tabDream" aria-pressed="false">梦想成真</button>
-      </nav>
-      <p class="journey">在社区大厅逛一逛 → 心动的贴到我的小墙 → 实现了，搬进梦想成真</p>
       <h2 class="section font-display" id="wallTitle"></h2>
       <p class="section-note" id="wallNote"></p>
       <div class="chips" id="chips" aria-label="按心情筛选"></div>
