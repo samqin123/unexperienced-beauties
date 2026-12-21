@@ -2870,7 +2870,9 @@ var JOURNEY_SCENES = [
       { date: '2026 年 12 月 20 日', title: '有了自己的门牌',
         body: '小站有了自定义域名 meihao.xiaoyibao.com.cn，也有了二维码海报：「梦想在，美好人生就在」。页脚从这一天开始，默默记录累计访问。' },
       { date: '2026 年 12 月 20 日', title: '把话筒递出去',
-        body: '最后加了留言板。想要什么功能，或者想对这个小站说什么，都可以留在这里。故事还在继续，下一章也许就由你来写。' }
+        body: '最后加了留言板。想要什么功能，或者想对这个小站说什么，都可以留在这里。故事还在继续，下一章也许就由你来写。' },
+      { date: '2026 年 12 月 21 日', title: '第一张流动的美好',
+        body: '昨天下午，页脚的数字停在 6。今早再看，已经是 24。留言板还安安静静，没有人说话。可是社区大厅里，多了一张卡片——《养只小狗狗》。附言只有一句：「我养不了，但是你可以。」\n\n这正是这面墙想做的事。有些美好，自己暂时够不着，就把它写下来，递出去。也许路过的人，正好有院子、有时间，也有一颗准备好的心。\n\n梦想不必都由写下它的人实现。它可以流动，可以被接住，可以在另一个人的生活里开花。第一张卡片已经贴上来了，大厅不再是空的。' }
     ];
     function openStorySheet() {
       var html = '<p class="section-note">这个小站，是怎样一点点长出来的。</p>'
@@ -2879,7 +2881,8 @@ var JOURNEY_SCENES = [
             return '<article class="story-item">'
               + '<p class="story-date">' + esc(s.date) + '</p>'
               + '<h3 class="story-title font-display">' + esc(s.title) + '</h3>'
-              + '<p class="story-body">' + esc(s.body) + '</p></article>';
+              + s.body.split('\n\n').map(function (p) { return '<p class="story-body">' + esc(p) + '</p>'; }).join('')
+              + '</article>';
           }).join('')
         + '</div>'
         + '<p class="story-end font-display">未完待续 · 慢慢走，不着急</p>';
