@@ -15,6 +15,8 @@
 //   DELETE /api/cards/<id>  Authorization: Bearer <token> 撤回自己的分享
 //   POST /api/notifications  Authorization: Bearer <token> 梦想被实现时通知分享者
 //   GET  /api/notifications  Authorization: Bearer <token> 站内消息列表
+//   POST /api/stats {events:[{id,action,count}]} 匿名聚合计数（只记卡片 id 与动作）
+//   GET  /api/stats?days=7   近 N 天聚合计数（运营调整主题配比用，无个人身份）
 //   POST /api/notifications/read Authorization: Bearer <token> 标记已读
 // 注意：EdgeOne KV 的 key 只支持字母、数字、下划线，用户名等先哈希再拼 key。
 //
@@ -188,6 +190,25 @@ function moderateText(text) {
     }
   }
   return null;
+}
+
+// 危机表达识别：留言出现自伤/轻生念头时不拒绝、不惩罚，温和回应并通知管理员。
+// 这不是心理咨询替代，只是把人往身边的人与专业帮助推一把。
+const CRISIS_WORDS = ["想死","不想活","活不下去","活着没意思","结束生命","自杀","轻生","伤害自己","自残","一了百了","撑不下去了想死"];
+const CRISIS_SUPPORT = "看到你写下这些，我们很在意你。如果你现在很难受，或者有伤害自己的念头，请先联系身边信任的人陪你一会儿，不要一个人扛着这一刻；也可以拨打当地紧急电话 110 / 120，或全国统一心理援助热线 12356（24 小时）。你的留言我们看到了，会认真对待。";
+function crisisText(text) {
+  const normalized = String(text || "").replace(/\s/g, "");
+  return CRISIS_WORDS.some((w) => normalized.includes(w));
+}
+async function notifyAdmin(store, env, record) {
+  const admin = String(env?.ADMIN_USERNAME || "").trim();
+  if (!admin) return;
+  const adminHash = await sha256Hex(admin.toLowerCase());
+  const now = Date.now();
+  await store.put(
+    `msg_${adminHash}_${String(now).padStart(13, "0")}_${record.id}`,
+    JSON.stringify(record),
+  );
 }
 
 async function handleViolation(store, env, usernameKey, username, category, excerpt) {
@@ -636,6 +657,47 @@ export async function onRequest({ request, env }) {
     }
 
 
+    if (path === "/api/stats" && method === "POST") {
+      // 匿名聚合统计：只记卡片 id 与动作类型计数，不记 IP/账号/指纹。
+      // 前端本地合并、节流后批量上报；这里再做上限校验，防刷与防 KV 撑爆。
+      const body = await parseBody(request);
+      const events = Array.isArray(body?.events) ? body.events.slice(0, 50) : [];
+      const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "");
+      const key = `stats_${day}`;
+      let stats = { date: day, cards: {} };
+      try { const raw = await store.get(key); if (raw) stats = JSON.parse(raw); } catch {}
+      if (!stats.cards || typeof stats.cards !== "object") stats.cards = {};
+      let accepted = 0;
+      for (const ev of events) {
+        const id = String(ev?.id || "");
+        const action = String(ev?.action || "");
+        if (!/^[a-zA-Z0-9_]{1,40}$/.test(id)) continue;
+        if (!["open", "pin", "lived", "share"].includes(action)) continue;
+        if (!stats.cards[id] && Object.keys(stats.cards).length >= 500) continue;
+        const count = Math.min(Math.max(Math.floor(Number(ev?.count)) || 1, 1), 20);
+        const entry = stats.cards[id] || { open: 0, pin: 0, lived: 0, share: 0 };
+        entry[action] = (entry[action] || 0) + count;
+        stats.cards[id] = entry;
+        accepted++;
+      }
+      if (accepted) {
+        stats.updatedAt = new Date().toISOString();
+        await store.put(key, JSON.stringify(stats));
+      }
+      return json({ ok: true, accepted });
+    }
+
+    if (path === "/api/stats" && method === "GET") {
+      const days = Math.min(Math.max(Number(url.searchParams.get("days")) || 7, 1), 31);
+      const out = [];
+      for (let i = 0; i < days; i++) {
+        const day = new Date(Date.now() + 8 * 3600e3 - i * 86400e3).toISOString().slice(0, 10).replace(/-/g, "");
+        const raw = await store.get(`stats_${day}`);
+        if (raw) { try { out.push(JSON.parse(raw)); } catch {} }
+      }
+      return json({ ok: true, days: out });
+    }
+
     if (path === "/api/visits" && (method === "GET" || method === "POST")) {
       // 累计访问计数：前端同一浏览器会话只 POST 一次，刷新走 GET。
       const raw = await store.get("visits_total");
@@ -679,6 +741,15 @@ export async function onRequest({ request, env }) {
       const id = randomHex(8);
       const message = { id, author, text, createdAt: new Date(now).toISOString() };
       await store.put(`board_${String(now).padStart(13, "0")}_${id}`, JSON.stringify(message));
+      if (crisisText(text)) {
+        await notifyAdmin(store, env, {
+          id, type: "crisis", from: author, cardId: "",
+          cardTitle: "留言板出现危机表达，请尽快看一眼",
+          note: text.slice(0, 300), realizedAt: "",
+          createdAt: message.createdAt, read: false,
+        });
+        return json({ ok: true, message, support: CRISIS_SUPPORT });
+      }
       return json({ ok: true, message });
     }
 
