@@ -969,7 +969,7 @@ export async function onRequest({ request, env }) {
         if (!raw) continue;
         try {
           const c = JSON.parse(raw);
-          if (c.wish) wishes.push({ id: c.id, text: c.title, nickname: c.contributor, createdAt: c.createdAt });
+          if (c.wish) wishes.push({ id: c.id, text: c.title, nickname: c.contributor, recipient: String(c.recipient || "").replace(/@/g, "").slice(0, 12), likes: Math.max(0, Number((await store.get(`like_${c.id}`)) || 0)), createdAt: c.createdAt });
         } catch {}
       }
       return json({ ok: true, phase: Date.now() <= WISH_DEADLINE_MS ? "open" : "closed", count: wishes.length, wishes });
@@ -988,6 +988,7 @@ export async function onRequest({ request, env }) {
       const body = await parseBody(request);
       const text = String(body?.text || "").trim().slice(0, 60);
       let nickname = String(body?.nickname || "").trim().slice(0, 20);
+      const recipient = String(body?.recipient || "").replace(/@/g, "").trim().slice(0, 12);
       if (!text) return json({ ok: false, error: "写一句话愿望就好。" }, 400);
       const session = await requireUser(store, request);
       let contributorKey = "";
@@ -999,7 +1000,7 @@ export async function onRequest({ request, env }) {
         contributorKey = session.usernameKey;
       }
       if (!nickname) return json({ ok: false, error: "留个昵称吧，愿望卡上会写明是你许的。" }, 400);
-      if (crisisText(text)) {
+      if (crisisText(text + " " + recipient)) {
         const id = randomHex(8);
         await notifyAdmin(store, env, {
           id, type: "crisis", from: nickname, cardId: "",
@@ -1009,8 +1010,8 @@ export async function onRequest({ request, env }) {
         });
         return json({ ok: true, status: "held", support: CRISIS_SUPPORT });
       }
-      const violation = moderateText(text + " " + nickname);
-      if (violation || /https?:\/\/|www\.|微信|vx[:：]|\d{11}/i.test(text)) {
+      const violation = moderateText(text + " " + nickname + " " + recipient);
+      if (violation || /https?:\/\/|www\.|微信|vx[:：]|qq[:：]|\d{11}/i.test(text + " " + nickname + " " + recipient)) {
         const id = randomHex(8);
         await notifyAdmin(store, env, {
           id, type: "violation", from: nickname, cardId: "",
@@ -1027,13 +1028,36 @@ export async function onRequest({ request, env }) {
       const card = {
         id, title: text, note: "", category: "一句愿望", mood: "",
         photo: "", photoSource: "", contributor: nickname, contributorKey,
-        wish: true, guestWish: !session,
+        wish: true, guestWish: !session, recipient,
         withdrawHash: await sha256Hex(withdrawCode),
         createdAt: new Date(now).toISOString(),
       };
       await store.put(`shared_${String(now).padStart(13, "0")}_${id}`, JSON.stringify(card));
       await store.put("wish_total", String(total + 1));
       return json({ ok: true, id, withdrawCode, status: "published", guest: !session });
+    }
+
+    if (path === "/api/wish/like" && method === "POST") {
+      // 爱心计数：匿名聚合，只存总数，不记账号/IP/指纹（限流用 IP 哈希小时桶，过期自动清）
+      const body = await parseBody(request);
+      const id = String(body?.id || "");
+      const delta = body?.delta === -1 ? -1 : body?.delta === 1 ? 1 : 0;
+      if (!/^[a-f0-9]{16}$/.test(id) || !delta) return json({ ok: false, error: "爱心没送对地方。" }, 400);
+      const now = Date.now();
+      const ip = request.headers.get("eo-connecting-ip") || request.headers.get("x-forwarded-for") || "unknown";
+      const rlKey = `rl_like_${await sha256Hex(ip)}_${Math.floor(now / 3600e3)}`;
+      const rlCount = Number((await store.get(rlKey)) || 0) + 1;
+      await store.put(rlKey, String(rlCount), { expirationTtl: 3700 });
+      if (rlCount > 120) return json({ ok: false, error: "爱心送得太快了，歇一歇。" }, 429);
+      const listed = await store.list({ prefix: "shared_", limit: 256 });
+      const key = (listed?.keys || []).map((k) => (typeof k === "string" ? k : k.key)).find((k) => k && k.endsWith(`_${id}`));
+      if (!key) return json({ ok: false, error: "愿望不存在。" }, 404);
+      const rawCard = await store.get(key);
+      const card = rawCard ? JSON.parse(rawCard) : null;
+      if (!card || !card.wish) return json({ ok: false, error: "愿望不存在。" }, 404);
+      const likes = Math.max(0, Number((await store.get(`like_${id}`)) || 0) + delta);
+      await store.put(`like_${id}`, String(likes));
+      return json({ ok: true, id, likes });
     }
 
     if (path === "/api/wish/withdraw" && method === "POST") {
