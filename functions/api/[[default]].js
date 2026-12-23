@@ -18,6 +18,11 @@
 //   POST /api/stats {events:[{id,action,count}]} 匿名聚合计数（只记卡片 id 与动作）
 //   GET  /api/stats?days=7   近 N 天聚合计数（运营调整主题配比用，无个人身份）
 //   POST /api/notifications/read Authorization: Bearer <token> 标记已读
+//   GET  /api/wcd/status   世界癌症日入口状态与计数（只暴露计数）
+//   GET  /api/wcd/entries  汇集页已发布的一句话（原句+自愿署名）
+//   POST /api/wcd {text, signature?} 收集窗内提交，护栏初筛后发布或留置
+//   POST /api/wcd/withdraw {id, code} 凭一次性撤回码撤回自己的句子
+//   GET/POST /api/wcd/admin 管理员留置队列（放行/删除）
 // 注意：EdgeOne KV 的 key 只支持字母、数字、下划线，用户名等先哈希再拼 key。
 //
 // 说明（测试版）：无邮箱验证、暂不支持找回密码；密码以 PBKDF2 加盐哈希存储，
@@ -273,6 +278,65 @@ async function checkModeration(store, env, session, texts) {
   }, 403);
 }
 
+
+// ---- 世界癌症日一句话故事入口（2027-02-04，United by Unique 收官年呼应）----
+// 收集窗：2027-02-01 00:00 至 2027-02-05 00:00（Asia/Shanghai），即 2 月 1 日开放、
+// 2 月 4 日结束收集；汇集页长期保留。提交先待检查，确定性护栏初筛：
+// 干净提交发布到汇集页；命中医疗建议/治愈暗示/施压措辞/违规/危机表达的留置不公开，
+// 管理员在站内放行或删除。提交者凭一次性撤回码撤回自己的句子。
+// 不收集联系方式等非必要信息；署名可选。
+const WCD_OPEN_MS = Date.UTC(2027, 0, 31, 16, 0, 0); // 2027-02-01 00:00 CST
+const WCD_CLOSE_MS = Date.UTC(2027, 1, 4, 16, 0, 0); // 2027-02-05 00:00 CST
+const WCD_MAX_TOTAL = 2000;
+const WISH_DEADLINE_MS = Date.UTC(2026, 11, 31, 15, 59, 59); // 2026-12-31 23:59:59 CST
+const WCD_GRAY_RULES = [
+  { category: "医疗建议", words: ["治疗方案","应该吃药","吃什么药","用药剂量","剂量","偏方","保健品","化疗方案","靶向药","免疫治疗","做手术","停药","换药","疗效","治愈率","生存率","复发率"] },
+  { category: "治愈暗示", words: ["一定能治好","一定会好","肯定能好","根治","包治","治好癌症","战胜病魔","打败癌症","战胜癌症","康复如初","药到病除"] },
+  { category: "施压措辞", words: ["必须坚强","一定要坚强","要坚强","不能放弃","不要放弃","不许放弃","坚持住","熬过去就好了","你一定可以的","加油你一定","正能量满满","不许哭","别哭了"] },
+];
+function wcdPhase(now) {
+  if (now < WCD_OPEN_MS) return "preview";
+  if (now < WCD_CLOSE_MS) return "open";
+  return "closed";
+}
+function wcdScreen(text) {
+  if (crisisText(text)) return { held: true, reason: "危机表达", crisis: true };
+  const violation = moderateText(text);
+  if (violation) return { held: true, reason: "违规内容（" + violation + "）" };
+  const normalized = String(text || "").replace(/\s/g, "");
+  for (const rule of WCD_GRAY_RULES) {
+    for (const word of rule.words) {
+      if (normalized.includes(word)) return { held: true, reason: rule.category };
+    }
+  }
+  // 链接与联系方式不进汇集页（防广告、防收集个人信息）
+  if (/https?:\/\/|www\.|微信|vx[:：]|qq[:：]|\d{11}/i.test(text)) {
+    return { held: true, reason: "含链接或联系方式" };
+  }
+  return { held: false, reason: "" };
+}
+async function wcdList(store) {
+  const listed = await store.list({ prefix: "wcd_", limit: 256 });
+  const keys = (listed?.keys || [])
+    .map((k) => (typeof k === "string" ? k : k.key))
+    .filter((k) => k && /^wcd_\d{13}_[a-f0-9]{16}$/.test(k))
+    .sort();
+  const entries = [];
+  for (const key of keys) {
+    const raw = await store.get(key);
+    if (!raw) continue;
+    try { entries.push({ key, ...JSON.parse(raw) }); } catch {}
+  }
+  return entries;
+}
+async function wcdIsAdmin(store, env, request) {
+  const session = await requireUser(store, request);
+  if (!session) return null;
+  const admin = String(env?.ADMIN_USERNAME || "").trim().toLowerCase();
+  if (!admin || session.usernameKey !== admin) return null;
+  return session;
+}
+
 export async function onRequest({ request, env }) {
   const store = kv();
   if (!store) {
@@ -405,6 +469,7 @@ export async function onRequest({ request, env }) {
         try {
           const card = JSON.parse(raw);
           delete card.contributorKey;
+          delete card.withdrawHash;
           cards.push(card);
         } catch {}
       }
@@ -767,6 +832,224 @@ export async function onRequest({ request, env }) {
       const isAuthor = message && message.author.toLowerCase() === session.usernameKey;
       if (!isAuthor && session.usernameKey !== admin) {
         return json({ ok: false, error: "只有作者或管理员可以删除" }, 403);
+      }
+      await store.delete(key);
+      return json({ ok: true });
+    }
+
+
+    if (path === "/api/wcd/status" && method === "GET") {
+      const entries = await wcdList(store);
+      return json({
+        ok: true,
+        phase: wcdPhase(Date.now()),
+        opensAt: "2027-02-01",
+        closesAt: "2027-02-04",
+        publishedCount: entries.filter((e) => e.status === "published").length,
+        pendingCount: entries.filter((e) => e.status === "held").length,
+      });
+    }
+
+    if (path === "/api/wcd/entries" && method === "GET") {
+      const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 200, 1), 256);
+      const entries = (await wcdList(store))
+        .filter((e) => e.status === "published")
+        .slice(-limit)
+        .map((e) => ({ id: e.id, text: e.text, signature: e.signature || "", createdAt: e.createdAt }));
+      return json({ ok: true, phase: wcdPhase(Date.now()), entries });
+    }
+
+    if (path === "/api/wcd" && method === "POST") {
+      const now = Date.now();
+      const phase = wcdPhase(now);
+      if (phase !== "open") {
+        return json({
+          ok: false, code: phase,
+          error: phase === "preview"
+            ? "入口将在 2027 年 2 月 1 日开放，先把想说的话放在心里，慢慢想。"
+            : "这次收集已在 2027 年 2 月 4 日结束，汇集页会一直留着。",
+        }, 403);
+      }
+      // 频率上限：同一 IP 每小时最多 5 句（粗粒度，防刷与 KV 配额）
+      const ip = request.headers.get("eo-connecting-ip") || request.headers.get("x-forwarded-for") || "unknown";
+      const hourKey = `rl_wcd_${await sha256Hex(ip)}_${Math.floor(now / 3600e3)}`;
+      const hourCount = Number((await store.get(hourKey)) || 0) + 1;
+      await store.put(hourKey, String(hourCount), { expirationTtl: 3700 });
+      if (hourCount > 5) return json({ ok: false, error: "这一小时留的话够多了，歇一歇再来。" }, 429);
+      const body = await parseBody(request);
+      const text = String(body?.text || "").trim().slice(0, 120);
+      const signature = String(body?.signature || "").trim().slice(0, 20);
+      if (!text) return json({ ok: false, error: "写一句话就好，短短的也可以。" }, 400);
+      const total = Number((await store.get("wcd_total")) || 0);
+      if (total >= WCD_MAX_TOTAL) return json({ ok: false, error: "这次收集的句子已经很多了，谢谢你的心意。" }, 429);
+      const screen = wcdScreen(text + " " + signature);
+      const id = randomHex(8);
+      const withdrawCode = randomHex(6);
+      const entry = {
+        id, text, signature,
+        status: screen.held ? "held" : "published",
+        reason: screen.reason || "",
+        withdrawHash: await sha256Hex(withdrawCode),
+        createdAt: new Date(now).toISOString(),
+      };
+      await store.put(`wcd_${String(now).padStart(13, "0")}_${id}`, JSON.stringify(entry));
+      await store.put("wcd_total", String(total + 1));
+      if (screen.crisis) {
+        await notifyAdmin(store, env, {
+          id, type: "crisis", from: signature || "匿名访客", cardId: "",
+          cardTitle: "世界癌症日入口出现危机表达，请尽快看一眼",
+          note: text.slice(0, 300), realizedAt: "",
+          createdAt: entry.createdAt, read: false,
+        });
+        return json({ ok: true, id, withdrawCode, status: "held", support: CRISIS_SUPPORT });
+      }
+      if (screen.held) {
+        await notifyAdmin(store, env, {
+          id, type: "wcd_held", from: signature || "匿名访客", cardId: "",
+          cardTitle: `世界癌症日入口有一句留置待看（${screen.reason}）`,
+          note: text.slice(0, 300), realizedAt: "",
+          createdAt: entry.createdAt, read: false,
+        });
+      }
+      return json({ ok: true, id, withdrawCode, status: entry.status });
+    }
+
+    if (path === "/api/wcd/withdraw" && method === "POST") {
+      const body = await parseBody(request);
+      const id = String(body?.id || "");
+      const code = String(body?.code || "");
+      if (!/^[a-f0-9]{16}$/.test(id) || !code) return json({ ok: false, error: "撤回码不正确。" }, 400);
+      const entries = await wcdList(store);
+      const entry = entries.find((e) => e.id === id);
+      if (!entry) return json({ ok: false, error: "这句话不在了。" }, 404);
+      if (!timingSafeEqual(await sha256Hex(code), entry.withdrawHash || "")) {
+        return json({ ok: false, error: "撤回码不正确。" }, 403);
+      }
+      await store.delete(entry.key);
+      return json({ ok: true });
+    }
+
+    if (path === "/api/wcd/admin" && method === "GET") {
+      if (!(await wcdIsAdmin(store, env, request))) return json({ ok: false, error: "只有管理员可以看留置队列。" }, 403);
+      const held = (await wcdList(store))
+        .filter((e) => e.status === "held")
+        .map((e) => ({ id: e.id, text: e.text, signature: e.signature || "", reason: e.reason || "", createdAt: e.createdAt }));
+      return json({ ok: true, held });
+    }
+
+    if (path === "/api/wcd/admin" && method === "POST") {
+      if (!(await wcdIsAdmin(store, env, request))) return json({ ok: false, error: "只有管理员可以处理留置。" }, 403);
+      const body = await parseBody(request);
+      const id = String(body?.id || "");
+      const action = String(body?.action || "");
+      const entries = await wcdList(store);
+      const entry = entries.find((e) => e.id === id);
+      if (!entry) return json({ ok: false, error: "这句话不在了。" }, 404);
+      if (action === "delete") {
+        await store.delete(entry.key);
+        return json({ ok: true });
+      }
+      if (action === "publish") {
+        const { key, ...record } = entry;
+        record.status = "published";
+        record.reason = "";
+        await store.put(key, JSON.stringify(record));
+        return json({ ok: true });
+      }
+      return json({ ok: false, error: "动作不正确。" }, 400);
+    }
+
+
+    if (path === "/api/wish" && method === "GET") {
+      const listed = await store.list({ prefix: "shared_", limit: 256 });
+      const keys = (listed?.keys || []).map((k) => (typeof k === "string" ? k : k.key)).filter(Boolean).sort();
+      const wishes = [];
+      for (const key of keys) {
+        const raw = await store.get(key);
+        if (!raw) continue;
+        try {
+          const c = JSON.parse(raw);
+          if (c.wish) wishes.push({ id: c.id, text: c.title, nickname: c.contributor, createdAt: c.createdAt });
+        } catch {}
+      }
+      return json({ ok: true, phase: Date.now() <= WISH_DEADLINE_MS ? "open" : "closed", count: wishes.length, wishes });
+    }
+
+    if (path === "/api/wish" && method === "POST") {
+      const now = Date.now();
+      if (now > WISH_DEADLINE_MS) {
+        return json({ ok: false, code: "closed", error: "跨年愿望收集已在 2026 年 12 月 31 日结束，愿望汇集页会一直留着。" }, 403);
+      }
+      const ip = request.headers.get("eo-connecting-ip") || request.headers.get("x-forwarded-for") || "unknown";
+      const hourKey = `rl_wish_${await sha256Hex(ip)}_${Math.floor(now / 3600e3)}`;
+      const hourCount = Number((await store.get(hourKey)) || 0) + 1;
+      await store.put(hourKey, String(hourCount), { expirationTtl: 3700 });
+      if (hourCount > 5) return json({ ok: false, error: "这一小时许的愿够多了，歇一歇再来。" }, 429);
+      const body = await parseBody(request);
+      const text = String(body?.text || "").trim().slice(0, 60);
+      let nickname = String(body?.nickname || "").trim().slice(0, 20);
+      if (!text) return json({ ok: false, error: "写一句话愿望就好。" }, 400);
+      const session = await requireUser(store, request);
+      let contributorKey = "";
+      if (session) {
+        const frozen = await frozenResponse(store, session.usernameKey);
+        if (frozen) return frozen;
+        const rawUser = await store.get(await userRecordKey(session.usernameKey));
+        nickname = rawUser ? JSON.parse(rawUser).username : session.usernameKey;
+        contributorKey = session.usernameKey;
+      }
+      if (!nickname) return json({ ok: false, error: "留个昵称吧，愿望卡上会写明是你许的。" }, 400);
+      if (crisisText(text)) {
+        const id = randomHex(8);
+        await notifyAdmin(store, env, {
+          id, type: "crisis", from: nickname, cardId: "",
+          cardTitle: "跨年愿望入口出现危机表达，请尽快看一眼",
+          note: text.slice(0, 300), realizedAt: "",
+          createdAt: new Date(now).toISOString(), read: false,
+        });
+        return json({ ok: true, status: "held", support: CRISIS_SUPPORT });
+      }
+      const violation = moderateText(text + " " + nickname);
+      if (violation || /https?:\/\/|www\.|微信|vx[:：]|\d{11}/i.test(text)) {
+        const id = randomHex(8);
+        await notifyAdmin(store, env, {
+          id, type: "violation", from: nickname, cardId: "",
+          cardTitle: `跨年愿望违规内容已拒绝（${violation || "链接/联系方式"}）`,
+          note: text.slice(0, 300), realizedAt: "",
+          createdAt: new Date(now).toISOString(), read: false,
+        });
+        return json({ ok: false, code: "violation", error: "这句话里有不适合贴到大厅的内容，换个说法再许愿吧。管理员会收到通知。" }, 403);
+      }
+      const total = Number((await store.get("wish_total")) || 0);
+      if (total >= 2000) return json({ ok: false, error: "这次收集的愿望已经很多了，谢谢你的心意。" }, 429);
+      const id = randomHex(8);
+      const withdrawCode = randomHex(6);
+      const card = {
+        id, title: text, note: "", category: "一句愿望", mood: "",
+        photo: "", photoSource: "", contributor: nickname, contributorKey,
+        wish: true, guestWish: !session,
+        withdrawHash: await sha256Hex(withdrawCode),
+        createdAt: new Date(now).toISOString(),
+      };
+      await store.put(`shared_${String(now).padStart(13, "0")}_${id}`, JSON.stringify(card));
+      await store.put("wish_total", String(total + 1));
+      return json({ ok: true, id, withdrawCode, status: "published", guest: !session });
+    }
+
+    if (path === "/api/wish/withdraw" && method === "POST") {
+      const body = await parseBody(request);
+      const id = String(body?.id || "");
+      const code = String(body?.code || "");
+      if (!/^[a-f0-9]{16}$/.test(id)) return json({ ok: false, error: "愿望不存在。" }, 404);
+      const listed = await store.list({ prefix: "shared_", limit: 256 });
+      const key = (listed?.keys || []).map((k) => (typeof k === "string" ? k : k.key)).find((k) => k && k.endsWith(`_${id}`));
+      if (!key) return json({ ok: false, error: "愿望不存在。" }, 404);
+      const raw = await store.get(key);
+      const card = raw ? JSON.parse(raw) : null;
+      if (!card || !card.wish) return json({ ok: false, error: "愿望不存在。" }, 404);
+      const isAdmin = !!(await wcdIsAdmin(store, env, request));
+      if (!isAdmin && !timingSafeEqual(await sha256Hex(code), card.withdrawHash || "")) {
+        return json({ ok: false, error: "撤回码不正确。" }, 403);
       }
       await store.delete(key);
       return json({ ok: true });

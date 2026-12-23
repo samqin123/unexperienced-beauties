@@ -163,6 +163,7 @@
       footer a { color: inherit; }
       .footer-row { margin-top: 1.1rem; padding-top: .55rem; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1.5rem; }
       .board-footer-btn { margin-left: -.2rem; }
+.wish-paper { display: flex; align-items: center; justify-content: center; text-align: center; aspect-ratio: 4 / 3; background: #f6efe2; color: var(--accent); font-size: 1.3rem; line-height: 1.7; letter-spacing: .18em; border: 1px solid var(--border); }
       .visit-count { margin: 0; letter-spacing: .04em; }
       .visit-count[hidden] { display: none; }
       .visit-count .num { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -566,7 +567,9 @@ var JOURNEY_SCENES = [
         <div class="footer-row">
           <span class="footer-links">
             <button type="button" class="link-btn board-footer-btn" id="boardBtnFooter">留言板 · 想要什么功能，留在这里</button>
-            <button type="button" class="link-btn" id="storyBtnFooter">开发者故事</button>
+            <button type="button" class="link-btn" id="wishBtnFooter">2027，一句愿望</button>
+<button type="button" class="link-btn" id="wcdBtnFooter">世界癌症日 · 你希望看到什么改变</button>
+<button type="button" class="link-btn" id="storyBtnFooter">开发者故事</button>
           </span>
           <p class="visit-count" id="visitCount" hidden>累计访问 <span class="num" id="visitTotal"></span> 次</p>
         </div>
@@ -622,6 +625,7 @@ var JOURNEY_SCENES = [
     // photo: PHOTOS 中的照片键；source: 照片来源页（有则保留署名链接）
     var POOL = [
       { id:'gugongcat', photo:'gugongcat', title:'去看故宫的雪景，和故宫的猫合影', note:'红墙黄瓦覆着薄雪，橘猫端坐在石阶上，脚边一串小雪脚印。', category:'远方', alt:'极简纸质海报：故宫红墙雪景与石阶上的橘猫' },
+      { id:'family_gift_light', photo:'letter', title:'今天这一刻，也值得被好好珍惜', note:'生命不必等到圆满才发光，今天这一刻，也值得被好好珍惜。——家人赠句', category:'温柔', alt:'暖光下用钢笔写信的手', source:'https://stockcake.com/s/authentic-artifacts/14', byline:'家人' },
       { id:'aurora', photo:'aurora', title:'在极地看一次极光', note:'抬头的时候，天空正在慢慢流动。', category:'远方', alt:'雪原夜空中的绿色极光' },
       { id:'balloon', photo:'balloon', title:'清晨乘热气球看日出', note:'脚下是山谷，头顶是刚醒来的天。', category:'心跳', alt:'日出时升起的彩色热气球群' },
       { id:'kyoto', photo:'kyoto', title:'在京都的樱花下散步', note:'沿着小河慢慢走，花瓣落在水面上。', category:'远方', alt:'京都小河两岸盛开的樱花' },
@@ -995,7 +999,9 @@ var JOURNEY_SCENES = [
         + '<span class="tape" aria-hidden="true"></span>'
         + '<button type="button" class="open" data-open="' + esc(card.id) + '" aria-label="打开卡片：' + esc(card.title) + '">'
         + '<span class="photo-wrap" style="display:block">' + badges
-        + '<img class="photo" src="' + esc(cardImageSrc(card)) + '" data-photo-key="' + esc(card.photo) + '" alt="' + esc(card.alt || card.title) + '" loading="lazy" referrerpolicy="no-referrer">'
+        + (card.wish
+          ? '<span class="wish-paper font-display" aria-hidden="true">2027<br>一句愿望</span>'
+          : '<img class="photo" src="' + esc(cardImageSrc(card)) + '" data-photo-key="' + esc(card.photo) + '" alt="' + esc(card.alt || card.title) + '" loading="lazy" referrerpolicy="no-referrer">')
         + '</span>'
         + '<h3 class="font-display">' + esc(card.title) + '</h3>'
         + (card.note ? '<p class="note">' + esc(card.note) + '</p>' : '')
@@ -2329,7 +2335,7 @@ var JOURNEY_SCENES = [
       } else if (/^https:\/\//.test(photoSource)) { source = photoSource; credit = ''; }
       return {
         id: 's' + String(raw.id), sharedId: String(raw.id), shared: true,
-        photo: pickPhoto('', category), title: String(raw.title).slice(0, 40),
+        photo: pickPhoto('', category), title: String(raw.title).slice(0, 60), wish: !!raw.wish, guestWish: !!raw.guestWish,
         note: String(raw.note || '').slice(0, 90), category: category,
         alt: String(raw.title).slice(0, 80), fromAi: false,
         imageUrl: imageUrl, source: source, imageCredit: credit.slice(0, 160),
@@ -2463,6 +2469,7 @@ var JOURNEY_SCENES = [
       fetchNotifications().then(openMessagesSheet);
     });
     function notifyContributor(card, date, note, includeNote) {
+      if (card.guestWish) return; /* 游客愿望无账号，无法站内通知 */
       if (!card.contributor || !auth || card.contributor === auth.username) return;
       if (frozenGate()) return;
       var hit = includeNote ? checkContent(note) : null;
@@ -3012,6 +3019,166 @@ var JOURNEY_SCENES = [
     }
     $('boardBtn').addEventListener('click', openBoardSheet);
     $('boardBtnFooter').addEventListener('click', openBoardSheet);
+
+    /* ---------- 跨年愿望：2027，一句愿望 ----------
+       收集到 2026-12-31 23:59（Asia/Shanghai），愿望以文字卡进社区大厅，
+       写明贡献者昵称，不生成配图。游客留昵称即可；登录用户被实现时走站内通知，
+       游客无账号无法通知，凭撤回码可撤回。截止后汇集页转为共同记忆。 */
+    function openWishSheet() {
+      var html = '<p class="section-note" id="wishPhase">正在看愿望入口…</p>'
+        + '<div id="wishForm" hidden>'
+        + '<label class="field">2027，你的一句话愿望（60 字以内）<textarea id="wishEntryText" rows="3" maxlength="60" placeholder="比如：2027，想和家人去看一次海。"></textarea></label>'
+        + '<label class="field">昵称（愿望卡上会写明）<input type="text" id="wishNickname" maxlength="20" placeholder="比如：小站的路人"></label>'
+        + '<div class="board-compose-row"><span class="char-count" id="wishCount"></span>'
+        + '<button type="button" class="btn primary" id="wishSend">贴到大厅</button></div>'
+        + '<p class="section-note">不用登录，留个昵称就好。登录后许愿，别人实现了你的愿望，你会在站内消息里收到通知；游客许愿没有账号，无法收到通知，但会给你一个撤回码，想撤回时凭它来。</p>'
+        + '</div>'
+        + '<div class="msg" id="wishMsg" hidden></div>'
+        + '<p class="board-list-head" id="wishHead"></p>'
+        + '<div id="wishList"><p class="section-note">正在翻愿望…</p></div>';
+      openSheet('2027，一句愿望', html);
+      function showMsg(text, ok) { var m = $('wishMsg'); if (m) { m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); m.hidden = false; } }
+      function loadWishes() {
+        return api('/api/wish', { auth: false }).then(function (resp) {
+          var wishes = Array.isArray(resp.wishes) ? resp.wishes : [];
+          $('wishPhase').textContent = resp.phase === 'open'
+            ? '跨年前，留一句话愿望吧。收集到 2026 年 12 月 31 日 23:59，愿望会以文字卡贴到社区大厅，跨年后收成一页共同记忆。'
+            : '收集已结束。这一页是大家跨年时留下的共同记忆，会一直留着。';
+          $('wishForm').hidden = resp.phase !== 'open';
+          $('wishHead').textContent = (resp.phase === 'open' ? '已经收到的愿望' : '共同记忆') + ' · 共 ' + wishes.length + ' 句';
+          $('wishList').innerHTML = wishes.length ? wishes.map(function (w) {
+            return '<article class="board-item"><p class="board-text font-display">「' + esc(w.text) + '」</p>'
+              + '<p class="board-meta"><span class="board-when">—— ' + esc(w.nickname) + '</span></p></article>';
+          }).join('') : '<p class="section-note">还没有愿望。第一句，等你来写——或者就这样安安静静跨年，也很好。</p>';
+        }).catch(function () { $('wishPhase').textContent = '愿望入口暂时读不到，稍后再打开试试。'; });
+      }
+      loadWishes();
+      var textEl = $('wishEntryText');
+      textEl.addEventListener('input', function () { $('wishCount').textContent = textEl.value.length + ' / 60'; });
+      $('wishSend').addEventListener('click', function () {
+        var text = textEl.value.trim();
+        var nickname = $('wishNickname').value.trim();
+        if (!text) { showMsg('写一句话愿望就好。', false); return; }
+        if (!auth && !nickname) { showMsg('留个昵称吧，愿望卡上会写明是你许的。', false); return; }
+        var btn = $('wishSend'); btn.disabled = true; btn.textContent = '正在贴…';
+        api('/api/wish', { method: 'POST', body: { text: text, nickname: nickname } })
+          .then(function (resp) {
+            btn.disabled = false; btn.textContent = '贴到大厅';
+            if (resp.support) { showMsg(resp.support, true); return; }
+            textEl.value = ''; $('wishCount').textContent = '';
+            try { localStorage.setItem('wish_withdraw_' + resp.id, resp.withdrawCode); } catch (e) {}
+            showMsg('愿望贴到社区大厅了。撤回码 ' + resp.withdrawCode + ' 请记好，想撤回时凭它来。'
+              + (resp.guest ? '你是以游客身份许的愿，别人实现了它，我们没法通知你——但愿望本身已经在路上了。' : '别人实现了你的愿望，你会在站内消息里收到通知。'), true);
+            loadWishes(); loadSharedCards();
+          })
+          .catch(function (e) {
+            btn.disabled = false; btn.textContent = '贴到大厅';
+            showMsg((e && e.message) || '没能贴上去，稍后再试。', false);
+          });
+      });
+    }
+    $('wishBtnFooter').addEventListener('click', openWishSheet);
+
+    /* ---------- 世界癌症日一句话：你希望看到什么改变 ----------
+       2027-02-04 世界癌症日，与 United by Unique 收官年主题相呼应。
+       2027-02-01 开放、02-04 结束收集，汇集页长期保留。自愿参与、署名可选，
+       提交先经护栏初筛，干净的进汇集页，拿不准的留置由管理员定夺。 */
+    function wcdEntriesHtml(entries) {
+      if (!entries.length) {
+        return '<p class="section-note">汇集页还空着。等第一句话落进来，这里会慢慢亮起来——不着急。</p>';
+      }
+      return entries.map(function (e) {
+        return '<article class="board-item"><p class="board-text font-display">「' + esc(e.text) + '」</p>'
+          + (e.signature ? '<p class="board-meta"><span class="board-when">—— ' + esc(e.signature) + '</span></p>' : '')
+          + '</article>';
+      }).join('');
+    }
+    function openWcdSheet() {
+      var html = '<p class="section-note">2027 年 2 月 4 日是世界癌症日。今年的主题是 United by Unique——每一个人都是独特的，而我们因此相连。这页小小的汇集，与它的收官年相呼应。</p>'
+        + '<h3 class="story-title font-display" style="margin-top:1.2rem">你希望看到什么改变？</h3>'
+        + '<p class="section-note" id="wcdPhase">正在看入口的状态…</p>'
+        + '<div id="wcdForm" hidden>'
+        + '<label class="field">留一句话（120 字以内）<textarea id="wcdText" rows="3" maxlength="120" placeholder="比如：希望复查那天，候诊区有一扇能看见树的窗。"></textarea></label>'
+        + '<label class="field">署名（可选，不写也可以）<input type="text" id="wcdSignature" maxlength="20" placeholder="比如：一位家属 / 小站的路人"></label>'
+        + '<div class="board-compose-row"><span class="char-count" id="wcdCount"></span>'
+        + '<button type="button" class="btn primary" id="wcdSend">留在这里</button></div>'
+        + '<p class="section-note">完全自愿，不收集联系方式。提交后先经一道护栏检查：干净的句子会出现在下面的汇集页；拿不准的会先留置，由管理员看过再定夺，不会直接公开。</p>'
+        + '</div>'
+        + '<div class="msg" id="wcdMsg" hidden></div>'
+        + '<p class="board-list-head" id="wcdHead"></p>'
+        + '<div id="wcdList"><p class="section-note">正在翻汇集页…</p></div>'
+        + '<div id="wcdAdmin"></div>';
+      openSheet('你希望看到什么改变', html);
+      function showMsg(text, ok) { var m = $('wcdMsg'); if (m) { m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); m.hidden = false; } }
+      function loadEntries() {
+        return api('/api/wcd/entries?limit=200', { auth: false }).then(function (resp) {
+          var entries = Array.isArray(resp.entries) ? resp.entries : [];
+          $('wcdHead').textContent = entries.length ? '共同记忆 · 共 ' + entries.length + ' 句' : '共同记忆';
+          $('wcdList').innerHTML = wcdEntriesHtml(entries);
+        }).catch(function () {
+          $('wcdList').innerHTML = '<p class="section-note">汇集页暂时读不到，稍后再打开试试。</p>';
+        });
+      }
+      api('/api/wcd/status', { auth: false }).then(function (st) {
+        var phaseEl = $('wcdPhase');
+        if (st.phase === 'open') {
+          phaseEl.textContent = '入口开放中，到 2027 年 2 月 4 日结束收集。写不写、署不署名，都由你。';
+          $('wcdForm').hidden = false;
+        } else if (st.phase === 'preview') {
+          phaseEl.textContent = '入口将在 2027 年 2 月 1 日开放，2 月 4 日结束收集。先把想说的话放在心里，慢慢想；汇集页会一直留着。';
+        } else {
+          phaseEl.textContent = '这次收集已在 2027 年 2 月 4 日结束。下面的汇集页会一直留着，谢谢每一句留下的话。';
+        }
+      }).catch(function () { $('wcdPhase').textContent = '入口状态暂时读不到。'; });
+      loadEntries();
+      var textEl = $('wcdText');
+      textEl.addEventListener('input', function () { $('wcdCount').textContent = textEl.value.length + ' / 120'; });
+      $('wcdSend').addEventListener('click', function () {
+        var text = textEl.value.trim();
+        if (!text) { showMsg('写一句话就好，短短的也可以。', false); return; }
+        var btn = $('wcdSend'); btn.disabled = true; btn.textContent = '正在放好…';
+        api('/api/wcd', { method: 'POST', auth: false, body: { text: text, signature: $('wcdSignature').value.trim() } })
+          .then(function (resp) {
+            btn.disabled = false; btn.textContent = '留在这里';
+            textEl.value = ''; $('wcdCount').textContent = '';
+            try { localStorage.setItem('wcd_withdraw_' + resp.id, resp.withdrawCode); } catch (e) {}
+            if (resp.support) { showMsg(resp.support, true); return; }
+            showMsg(resp.status === 'published'
+              ? '收到了，已经放进下面的汇集页。撤回码 ' + resp.withdrawCode + ' 请记好，想撤回时凭它来找我们。'
+              : '收到了。这句会先留置，由管理员看过再定夺，不会直接公开。撤回码 ' + resp.withdrawCode + ' 请记好。', true);
+            loadEntries();
+          })
+          .catch(function (e) {
+            btn.disabled = false; btn.textContent = '留在这里';
+            showMsg((e && e.message) || '没能留下来，稍后再试。', false);
+          });
+      });
+      /* 管理员留置队列：登录且为管理员时才出现 */
+      if (auth) {
+        api('/api/wcd/admin').then(function (resp) {
+          var held = Array.isArray(resp.held) ? resp.held : [];
+          var box = $('wcdAdmin');
+          if (!box) return;
+          box.innerHTML = '<p class="board-list-head">留置队列（管理员）· ' + held.length + ' 句</p>'
+            + (held.length ? held.map(function (e) {
+              return '<article class="board-item"><p class="board-text">「' + esc(e.text) + '」</p>'
+                + '<p class="board-meta"><span class="board-when">' + esc(e.signature || '匿名') + ' · 留置原因：' + esc(e.reason || '待看') + '</span></p>'
+                + '<div class="btn-row"><button type="button" class="btn primary" data-wcd-publish="' + esc(e.id) + '">放行到汇集页</button>'
+                + '<button type="button" class="btn danger" data-wcd-delete="' + esc(e.id) + '">删除</button></div></article>';
+            }).join('') : '<p class="section-note">没有留置的句子。</p>');
+          box.addEventListener('click', function (ev) {
+            var pub = ev.target.closest ? ev.target.closest('[data-wcd-publish]') : null;
+            var del = ev.target.closest ? ev.target.closest('[data-wcd-delete]') : null;
+            var id = pub ? pub.getAttribute('data-wcd-publish') : (del ? del.getAttribute('data-wcd-delete') : '');
+            if (!id) return;
+            api('/api/wcd/admin', { method: 'POST', body: { id: id, action: pub ? 'publish' : 'delete' } })
+              .then(function () { toast(pub ? '已放行到汇集页。' : '已删除。'); openWcdSheet(); })
+              .catch(function (e) { toast((e && e.message) || '处理没成功。'); });
+          });
+        }).catch(function () { /* 不是管理员就不显示 */ });
+      }
+    }
+    $('wcdBtnFooter').addEventListener('click', openWcdSheet);
 
     /* ---------- 开发者故事 ----------
        章节维护：往 DEV_STORIES 数组末尾加一章 {date, title, body} 即可。 */
