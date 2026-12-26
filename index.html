@@ -3632,6 +3632,16 @@ var JOURNEY_SCENES = [
       var closed = false;
       try { closed = sessionStorage.getItem('lantern_closed_2027') === '1'; } catch (e) {}
       el.hidden = closed || Date.now() >= until;
+      /* 点击灯笼直接打开投稿页：不只靠 href=#wish 的 hashchange
+         （hash 已是 #wish 或异常时 hashchange 不触发，会点了没反应）。 */
+      el.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (e.target.closest && e.target.closest('#lanternClose')) return;
+        e.preventDefault();
+        sheetHash = '#wish';
+        if (location.hash !== '#wish') location.hash = 'wish';
+        openWishSheet();
+      });
       $('lanternClose').addEventListener('click', function (e) {
         e.preventDefault(); e.stopPropagation(); el.hidden = true;
         try { sessionStorage.setItem('lantern_closed_2027', '1'); } catch (err) {}
