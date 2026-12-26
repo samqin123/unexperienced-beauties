@@ -186,9 +186,9 @@
       .lantern-body::before,.lantern-body::after { content:""; position:absolute; left:8px; right:8px; height:7px; border-top:1.5px solid rgba(255,215,120,.85); border-radius:50%; }
       .lantern-body::before{top:6px}.lantern-body::after{bottom:1px}
       .lantern-tassel { width:2px; height:16px; background:#d4a017; box-shadow:-5px 0 #d4a017,5px 0 #d4a017; }
-      .lantern-capsule { margin-top:5px; background:#c99700; color:#fff; border:1px solid #ffe08a; border-radius:999px; padding:.28rem .62rem; font-size:.72rem; font-weight:700; letter-spacing:.04em; box-shadow:0 4px 12px rgba(0,0,0,.22); white-space:nowrap; }
-      .lantern-close { position:absolute; top:30px; right:-8px; width:44px; height:44px; border:none; background:none; color:#7c2d12; font-size:17px; line-height:1; display:flex; align-items:flex-start; justify-content:flex-end; padding:2px; }
-      @media (max-width:639px){ .newyear-lantern{right:1.15rem} .lantern-body{width:44px;height:38px;font-size:16px} .lantern-capsule{font-size:.66rem;padding:.24rem .5rem} }
+      .lantern-capsule { margin-top:5px; background:#8f6500; color:#fff; border:1px solid #ffe08a; border-radius:999px; padding:.38rem .78rem; font-size:.82rem; font-weight:700; letter-spacing:.04em; box-shadow:0 4px 12px rgba(0,0,0,.28); white-space:nowrap; }
+      .lantern-close { position:absolute; top:24px; right:-14px; width:44px; height:44px; min-width:44px; min-height:44px; border:none; background:none; color:#7c2d12; font-size:22px; font-weight:700; line-height:1; display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; }
+      @media (max-width:639px){ .newyear-lantern{right:1.35rem} .lantern-body{width:44px;height:38px;font-size:16px} .lantern-capsule{font-size:.8rem;padding:.36rem .72rem} }
       @media (prefers-reduced-motion:reduce){ .newyear-lantern{animation:none} }
       .wall-hero { margin-top:1.4rem; background:linear-gradient(135deg,#a51f1a,#c62828 58%,#8f1712); border:2px solid #d4a017; border-radius:14px; color:#fff; padding:1.25rem 1.2rem; display:flex; gap:1rem; align-items:center; justify-content:space-between; }
       .wall-hero h3 { margin:0; font-size:1.45rem; letter-spacing:.06em; }
@@ -205,12 +205,12 @@
       .wish-photo-fallback { width:100%; aspect-ratio:4/3; border-radius:3px; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 50% 42%, #d94f3d, #a51f1a 72%); border:1px solid #d4a017; color:#ffe9a8; font-size:2.6rem; letter-spacing:.2em; }
       .wish-card-body { padding:.75rem .3rem 0; }
       .font-hand { font-family:"Ma Shan Zheng","Kaiti SC","STKaiti",KaiTi,"Songti SC",serif; }
-      .wish-to { margin:0; text-align:left; color:#a8432a; font-size:16px; }
+      .wish-to { margin:0; text-align:left; color:#9c3a22; font-size:18.5px; line-height:1.45; }
       .wish-to.self { color:#38686a; }
       .wish-wall-text { margin:.5rem 0 .65rem; text-align:center; font-size:21px; line-height:1.65; color:#2e2a22; }
-      .wish-sign { margin:0; text-align:right; font-size:15.5px; color:#6f6450; }
+      .wish-sign { margin:0; text-align:right; font-size:17.5px; line-height:1.45; color:#5f5340; }
       .wish-like { font-variant-numeric:tabular-nums; }
-      .wish-new { position:absolute; top:.5rem; left:.5rem; z-index:2; display:inline-block; background:#b3261e; color:#fff; border:1px solid #ffe08a; border-radius:999px; padding:.16rem .6rem; font-size:.72rem; font-weight:700; }
+      .wish-badge { position:absolute; top:.5rem; left:.5rem; z-index:2; display:inline-block; background:#b3261e; color:#fff; border:1px solid #ffe08a; border-radius:999px; padding:.16rem .6rem; font-size:.72rem; font-weight:700; }
       .wall-empty { margin-top:1.15rem; text-align:center; background:#fff8ea; color:#33302a; border:1.5px dashed #d4a017; border-radius:12px; padding:2rem 1.2rem; }
       .wall-empty .lantern-body{margin:0 auto}
       .wall-more { display:block; margin:1.2rem auto 0; min-height:44px; border:1.5px solid #b3261e; background:#fff8ea; color:#a51f1a; border-radius:999px; padding:.65rem 1.4rem; font-weight:700; }
@@ -241,6 +241,26 @@
       .wish-like{min-height:44px;border:1.5px solid #e3b7ae;background:#fff;color:#b3261e;border-radius:999px;padding:.45rem .95rem;font-weight:700;display:inline-flex;gap:.4rem;align-items:center}
       .wish-like[aria-pressed="true"]{background:#b3261e;color:#fff;border-color:#b3261e}
       .wish-preview{margin-top:1rem}
+      /* v4：移动首屏露字 + tab 横滑提示（Mica 评审有卡状态） */
+      .tabs-wrap{position:relative;min-width:0;max-width:100%}
+      .tabs-more{display:none}
+      @media(max-width:639px){
+        .wish-photo,.wish-photo-fallback{aspect-ratio:16/10}
+        .wall-hero{padding:1rem .95rem;margin-top:1rem}
+        .wall-hero h3{font-size:1.3rem}
+        .wall-hero p{font-size:.88rem;line-height:1.6}
+        .wish-wall-grid{margin-top:.9rem}
+        nav.tabs{padding-right:2rem;-webkit-mask-image:linear-gradient(to right,#000 86%,transparent 100%);mask-image:linear-gradient(to right,#000 86%,transparent 100%)}
+        .tabs-wrap.at-end nav.tabs{-webkit-mask-image:none;mask-image:none}
+        .tabs-more{display:flex;position:absolute;right:0;top:0;bottom:0;width:2rem;align-items:center;justify-content:flex-end;padding-right:.15rem;font-size:1.5rem;font-weight:700;color:#b3261e;background:linear-gradient(to right,transparent,var(--bg) 72%);pointer-events:none}
+        .tabs-wrap.at-end .tabs-more{display:none}
+        body.wall-tab main{padding-top:.8rem}
+        body.wall-tab .journey{margin-top:.45rem}
+        body.wall-tab .journey-art{height:3.1rem}
+        body.wall-tab .toolbar{margin-top:.35rem}
+        body.wall-tab .actions{padding-bottom:.15rem}
+        .board-list-head{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      }
       .wish-preview .board-list-head{margin-top:0}
       /* 留言板：纸面条目，细线分隔 */
       .board-compose-row { margin-top: .6rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -619,12 +639,12 @@ var JOURNEY_SCENES = [
         </script>
 
         <div class="toolbar">
-          <nav class="tabs" aria-label="三段分区">
+          <div class="tabs-wrap" id="tabsWrap"><nav class="tabs" id="tabsNav" aria-label="三段分区">
             <button type="button" class="tab" id="tabHall" aria-pressed="true">社区大厅</button>
             <button type="button" class="tab tab-wall" id="tabWall" aria-pressed="false"><svg class="lantern-ico" viewBox="0 0 20 24" aria-hidden="true"><path d="M10 0v3" stroke="#b8860b" stroke-width="1.6"/><ellipse cx="10" cy="11" rx="8" ry="7" fill="#c62828" stroke="#d4a017" stroke-width="1.4"/><path d="M10 18v5M6.5 18.5 5 23M13.5 18.5 15 23" stroke="#d4a017" stroke-width="1.3"/></svg>2027祝福墙</button>
             <button type="button" class="tab" id="tabMine" aria-pressed="false">我的小墙</button>
             <button type="button" class="tab" id="tabDream" aria-pressed="false">梦想成真</button>
-          </nav>
+          </nav><span class="tabs-more" aria-hidden="true">›</span></div>
           <div class="actions" aria-label="玩一玩">
             <button type="button" class="primary-btn" id="aiCardBtn" aria-label="写一句：写祝福或写卡片">＋ 写一句</button>
             <button type="button" class="text-action" id="randomSixBtn" aria-label="随机来 6 个美好，从墙上撒一把新的灵感">随机来 6 个</button>
@@ -846,7 +866,91 @@ var JOURNEY_SCENES = [
       { id:"daily_no_reply_needed", photo:"train", title:"只回想回的消息", note:"把时间留给真正想聊的人和事。你的注意力很珍贵，由你分配。", category:"日常", alt:"夜色中行驶的火车", audience:"rare" },
       { id:"daily_stare_at_ceiling", photo:"milkyway", title:"发呆时想一个梦想", note:"看着天花板，让愿望一个个冒泡。挑最心动那个，今天迈一小步。", category:"远方", alt:"夜空里横贯的银河", audience:"patient" },
       { id:"daily_cancel_without_apology", photo:"ferris", title:"改期也要把约留住", note:"今天不行就定个新日子，期待不取消。换个时间，照样绽放。", category:"心跳", alt:"黄昏下转动的摩天轮", audience:"family" },
-      { id:"daily_slowly_tomorrow", photo:"citynight", title:"今天先迈一小步", note:"挑一个愿望做最小动作：发消息、存图片、写清单。绽放，从这一步加速。", category:"心跳", alt:"山顶望见城市万家灯火", audience:"all" }
+      { id:"daily_slowly_tomorrow", photo:"citynight", title:"今天先迈一小步", note:"挑一个愿望做最小动作：发消息、存图片、写清单。绽放，从这一步加速。", category:"心跳", alt:"山顶望见城市万家灯火", audience:"all" },
+      { id:"daily_newyear_one_lantern", photo:"nylantern", title:"为新年挂一盏小灯", note:"不用布置满屋，你选一盏灯、一个角落。家人代挂，你负责点亮，节日就有一小片属于你。", category:"日常", alt:"红灯笼", audience:"all" },
+      { id:"daily_newyear_one_wish", photo:"letter", title:"写一句新年愿望", note:"只写一句，送给自己或想念的人。贴到祝福墙，或压在枕边，愿望今天就出发。", category:"心跳", alt:"桌前手写信的纸笔", audience:"all" },
+      { id:"daily_newyear_sheep_blessing", photo:"nysheep", title:"选一句羊年大吉送人", note:"挑一句最合心意的吉祥话，发给喜欢的人。祝福由你送出，喜气先到你这里。", category:"温柔", alt:"小羊", audience:"all" },
+      { id:"daily_newyear_papercut", photo:"nypapercut", title:"剪一个福字贴窗边", note:"亲手剪，或指挥家人剪，你选图案和位置。窗边有你的福，路过的人都沾喜气。", category:"创造", alt:"剪纸福字", audience:"patient" },
+      { id:"daily_newyear_couplet_line", photo:"nycouplet", title:"为春联选一句话", note:"上联下联你来定一句，家人代写也行。你的话贴在门上，迎接每一个回家的人。", category:"创造", alt:"春联", audience:"all" },
+      { id:"daily_newyear_orange_share", photo:"nyorange", title:"把柑橘分给身边人", note:"剥开先闻香，一瓣自己、一瓣给陪你的人。吃不下也没关系，香气和分享已经到场。", category:"日常", alt:"柑橘", audience:"patient" },
+      { id:"daily_newyear_candy_pick", photo:"nycandy", title:"挑一颗年货糖果", note:"选颜色最喜欢的那颗，含一会儿或先收好。甜由你挑，今天的日子就有了年味。", category:"心跳", alt:"年货糖果", audience:"all" },
+      { id:"daily_newyear_fireworks_video", photo:"nyfireworks", title:"隔屏看一场烟花", note:"放一段烟花视频，和家人一起数颜色。现场版以后，今晚先在床边绽放。", category:"远方", alt:"夜空中的烟花", audience:"patient" },
+      { id:"daily_newyear_reunion_seat", photo:"nyreunion", title:"在团圆桌边留个位置", note:"能坐一会儿就坐一会儿，累了先休息也不欠谁。你的位置一直留着，笑声会传到床边。", category:"温柔", alt:"团圆饭桌", audience:"family" },
+      { id:"daily_newyear_dumpling_shape", photo:"nydumpling", title:"设计一只你的饺子", note:"选馅、选形状，家人代包，你当设计师。咬一小口或只闻香，都算参与了年夜饭。", category:"创造", alt:"饺子", audience:"patient" },
+      { id:"daily_newyear_tangyuan_color", photo:"nytangyuan", title:"给汤圆选个颜色", note:"白的、粉的还是彩色的，你来定。先尝一小口，甜不甜由你的味觉说了算。", category:"日常", alt:"汤圆", audience:"all" },
+      { id:"daily_newyear_decor_corner", photo:"nydecor", title:"把床头装点成年味", note:"一件年饰、一张卡片就够，你选、家人摆。醒来先看见喜气，新年从你的角落开始。", category:"日常", alt:"新年年饰", audience:"patient" },
+      { id:"daily_name_the_cloud_again", photo:"kite", title:"再给一朵云起名字", note:"今天的云像什么？给它起名，告诉身边人。窗边版的好奇心，每天都有新作品。", category:"自然", alt:"湖边天空飞着风筝", audience:"patient" },
+      { id:"daily_name_the_wind", photo:"kite", title:"听风，给风起名字", note:"风吹窗帘、吹树叶，声音各不同。选最喜欢的一种，录下来分享给朋友。", category:"自然", alt:"湖边天空飞着风筝", audience:"rare" },
+      { id:"daily_count_window_lights", photo:"citynight", title:"数一数窗外的灯", note:"一盏一盏数，猜每盏灯下的人在做什么。你的想象，让夜晚热闹起来。", category:"远方", alt:"山顶望见城市万家灯火", audience:"patient" },
+      { id:"daily_smell_of_morning", photo:"rain", title:"闻一闻清晨的味道", note:"推开窗或请家人带回一片叶子。茶香、雨香、饭香，选一种记进今天。", category:"自然", alt:"雨窗边放着书和热茶", audience:"all" },
+      { id:"daily_color_of_today", photo:"xiaohan", title:"给今天选一种颜色", note:"用手机涂鸦或指一指窗外的颜色。感受说不清时，先让颜色替你说话。", category:"创造", alt:"水墨画里的梅花枝", audience:"rare" },
+      { id:"daily_shadow_theatre", photo:"rain", title:"用手影演一小段戏", note:"灯下比个小鸟或小狗，家人猜。床边就是剧场，你是导演也是主角。", category:"创造", alt:"雨窗边放着书和热茶", audience:"patient" },
+      { id:"daily_first_sound_today", photo:"piano", title:"捕捉今天第一个声音", note:"鸟叫、水壶、脚步声，听见就记下来。你的耳朵，正在收藏生活。", category:"日常", alt:"阳光落在钢琴琴键上", audience:"all" },
+      { id:"daily_warm_patch_map", photo:"rain", title:"画一张阳光地图", note:"光斑落在床边哪里，就在哪里停一停。阴天开暖灯，地图照样成立。", category:"自然", alt:"雨窗边放着书和热茶", audience:"patient" },
+      { id:"daily_moon_name", photo:"milkyway", title:"给今晚的月亮起名", note:"圆的、弯的都好，起个亲昵的名字。看不见时看照片，月亮照样陪你。", category:"远方", alt:"夜空里横贯的银河", audience:"all" },
+      { id:"daily_leaf_color_pick", photo:"kyoto", title:"挑一片最美的叶子", note:"家人带回几片，你选颜色最动人的那片。夹进书里，你的眼光就是收藏标准。", category:"自然", alt:"京都小路旁盛开的樱花", audience:"family" },
+      { id:"daily_rain_rhythm_clap", photo:"rain", title:"跟着雨声拍拍手", note:"雨点敲窗，你轻轻打拍子。跟不上也没关系，节奏由你改。", category:"心跳", alt:"雨窗边放着书和热茶", audience:"patient" },
+      { id:"daily_star_story", photo:"milkyway", title:"编一个星星的故事", note:"指一颗星，编它今晚要去哪里。讲给家人听，夜空就有了你的剧情。", category:"创造", alt:"夜空里横贯的银河", audience:"all" },
+      { id:"daily_one_stitch_today", photo:"teahouse", title:"今天织一针就好", note:"一针、一圈、一小段都可以。手作不赶工，慢慢织，日子就暖一点。", category:"创造", alt:"老茶馆里的木桌茶具", audience:"patient" },
+      { id:"daily_paper_crane_fold", photo:"kite", title:"折一只纸鹤的翅膀", note:"折痕不必完美，每一道都是手走过的路。写个字在翅膀上，送给喜欢的人。", category:"创造", alt:"湖边天空飞着风筝", audience:"rare" },
+      { id:"daily_phone_doodle", photo:"letter", title:"在手机上随手涂鸦", note:"疲惫时躺着画，线条歪歪扭扭也没关系。你能决定画什么，这就是创造。", category:"创造", alt:"桌前手写信的纸笔", audience:"patient" },
+      { id:"daily_make_a_bookmark", photo:"letter", title:"做一张专属书签", note:"纸片上画花、写一句喜欢的话。夹进常看的书，每次翻开都遇见自己。", category:"创造", alt:"桌前手写信的纸笔", audience:"all" },
+      { id:"daily_decorate_wheelchair", photo:"ferris", title:"给轮椅或拐杖添朵花", note:"一朵小花、一条丝带，你选颜色。陪你出行的伙伴，也要好看。", category:"心跳", alt:"黄昏下转动的摩天轮", audience:"rare" },
+      { id:"daily_knit_for_friend", photo:"pottery", title:"为朋友织一小样东西", note:"杯垫、围巾一角都行，慢慢来。亲手做的礼物，心意比大小重要。", category:"温柔", alt:"桌上手工陶杯的特写", audience:"family" },
+      { id:"daily_paint_a_stone", photo:"tomato", title:"给石头画一张脸", note:"家人捡回光滑的石头，你来上色。摆在床头，它就是你的小伙伴。", category:"创造", alt:"藤蔓上挂着红番茄", audience:"patient" },
+      { id:"daily_collage_memory", photo:"letter", title:"拼贴一张记忆小卡", note:"旧照片、票根、剪下的字，拼在一起。你的记忆，由你重新排版。", category:"创造", alt:"桌前手写信的纸笔", audience:"all" },
+      { id:"daily_sew_a_patch", photo:"teahouse", title:"给旧衣缝个小补丁", note:"选块花布，亲手或指挥家人缝。旧衣服有了新故事，你也是。", category:"日常", alt:"老茶馆里的木桌茶具", audience:"family" },
+      { id:"daily_make_scent_bag", photo:"market", title:"做一个香香的小布袋", note:"橘皮、花瓣装进去，你选味道。放在枕边，梦里也有喜欢的香气。", category:"日常", alt:"清晨集市的摊位人影", audience:"patient" },
+      { id:"daily_draw_your_room", photo:"rain", title:"画下你房间的样子", note:"床、窗、杯子，几笔就够。以后翻看，这是你生活过的证据。", category:"创造", alt:"雨窗边放着书和热茶", audience:"rare" },
+      { id:"daily_gift_your_craft", photo:"picnic", title:"把手作送给一个人", note:"不用等节日，今天就送。对方收到的，是你亲手留下的时间。", category:"温柔", alt:"海边草地上的野餐垫", audience:"all" },
+      { id:"daily_say_what_helps", photo:"letter", title:"说清什么对你有帮助", note:"一句话就好：陪坐、倒水、别问太多。说清需要，关心就有了方向。", category:"温柔", alt:"桌前手写信的纸笔", audience:"rare" },
+      { id:"daily_introduce_by_love", photo:"piano", title:"先介绍你的热爱", note:"介绍自己时先说喜欢的歌和书。别人先认识你，再慢慢了解其他。", category:"心跳", alt:"阳光落在钢琴琴键上", audience:"rare" },
+      { id:"daily_note_to_fellow_traveller", photo:"milkyway", title:"给同路人留一句话", note:"在留言板写一句陪伴的话。不用讲道理，一句我在就够暖。", category:"温柔", alt:"夜空里横贯的银河", audience:"rare" },
+      { id:"daily_ask_one_question", photo:"teahouse", title:"问同路人一个问题", note:"问问他最近喜欢什么。被问起热爱，是被当作完整的人。", category:"心跳", alt:"老茶馆里的木桌茶具", audience:"all" },
+      { id:"daily_share_a_tip_for_life", photo:"letter", title:"分享一个生活小窍门", note:"怎么把床边收拾顺手、怎么挑好喝的茶。你的经验，能帮到同路人。", category:"创造", alt:"桌前手写信的纸笔", audience:"patient" },
+      { id:"daily_be_believed", photo:"rain", title:"你的感受是真的", note:"累、怕、烦躁都不用解释。先被自己相信，再慢慢说给信任的人。", category:"温柔", alt:"雨窗边放着书和热茶", audience:"rare" },
+      { id:"daily_choose_who_to_tell", photo:"camp", title:"选一个人说心里话", note:"只选信任的那一个，说多少由你定。被理解，从一次主动开口开始。", category:"心跳", alt:"星空下亮着灯的帐篷", audience:"all" },
+      { id:"daily_teach_something", photo:"pottery", title:"教别人一件你会的事", note:"折纸、哼歌、挑橘子都行。你不只是被照顾的人，你也有本事分享。", category:"创造", alt:"桌上手工陶杯的特写", audience:"patient" },
+      { id:"daily_name_your_experience", photo:"letter", title:"给这段日子起个名字", note:"像给一本书起名，名字由你定。经历有了名字，就不再只是迷雾。", category:"创造", alt:"桌前手写信的纸笔", audience:"rare" },
+      { id:"daily_listen_without_fixing", photo:"teahouse", title:"陪坐一会儿不讲道理", note:"家人朋友来时，只聊天、只陪坐。被陪伴，不需要先被说服。", category:"温柔", alt:"老茶馆里的木桌茶具", audience:"family" },
+      { id:"daily_write_your_intro_card", photo:"letter", title:"写一张你的名片", note:"爱好、梦想、喜欢的食物写在前面。这张卡，介绍的是完整的你。", category:"创造", alt:"桌前手写信的纸笔", audience:"rare" },
+      { id:"daily_thank_a_fellow", photo:"ferris", title:"谢谢一位同路人", note:"谢谢他的一句话、一次陪伴。感谢说出口，连接就更牢一点。", category:"温柔", alt:"黄昏下转动的摩天轮", audience:"all" },
+      { id:"daily_smell_the_soup", photo:"noodles", title:"先闻一闻汤的香", note:"热汤端来先闻香，喝一小口或只陪坐。参与饭桌，不以吃完为标准。", category:"日常", alt:"一碗冒热气的手擀面", audience:"patient" },
+      { id:"daily_dictate_recipe", photo:"letter", title:"口述一道拿手菜", note:"你说步骤，家人记下来。菜谱留下来，你的味道就一直在家里。", category:"创造", alt:"桌前手写信的纸笔", audience:"all" },
+      { id:"daily_choose_todays_menu", photo:"market", title:"今天你来点菜单", note:"想吃什么、家人吃什么，你来定。点菜的人，就是饭桌的主人。", category:"日常", alt:"清晨集市的摊位人影", audience:"patient" },
+      { id:"daily_good_glass_tuesday", photo:"pottery", title:"普通日子用好杯子", note:"不等节日，把最喜欢的杯子拿出来用。平常的一天，也值得讲究。", category:"日常", alt:"桌上手工陶杯的特写", audience:"family" },
+      { id:"daily_taste_one_bite", photo:"market", title:"只尝一小口喜欢的", note:"一小口就够，喜欢就记下来。味觉的快乐，不用吃完来证明。", category:"心跳", alt:"清晨集市的摊位人影", audience:"patient" },
+      { id:"daily_watch_family_eat", photo:"nyreunion", title:"看家人吃得香也开心", note:"你陪坐、聊天、点评。饭桌的热闹，你在场就完整。", category:"温柔", alt:"团圆饭桌", audience:"family" },
+      { id:"daily_laba_porridge_pick", photo:"noodles", title:"为腊八粥选一样料", note:"红枣、花生、莲子，你挑最喜欢的。家人代煮，你负责定味道。", category:"日常", alt:"一碗冒热气的手擀面", audience:"all" },
+      { id:"daily_tea_by_window", photo:"teahouse", title:"窗边喝一杯喜欢的茶", note:"选茶、选杯子，慢慢喝。茶凉了也没关系，时光是热的。", category:"日常", alt:"老茶馆里的木桌茶具", audience:"patient" },
+      { id:"daily_breakfast_choice", photo:"market", title:"明天的早餐你来选", note:"包子、豆浆还是面包，提前点名。醒来有期待，早晨就亮一点。", category:"日常", alt:"清晨集市的摊位人影", audience:"all" },
+      { id:"daily_sweet_without_pressure", photo:"nycandy", title:"甜，尝一点就好", note:"糖果、蜜饯选一样，尝一点就好。喜欢记下来，下次还选它。", category:"心跳", alt:"年货糖果", audience:"patient" },
+      { id:"daily_family_recipe_story", photo:"letter", title:"讲讲一道菜的故事", note:"这道菜谁教的、哪次吃得最香。讲给家人听，味道就有了传承。", category:"温柔", alt:"桌前手写信的纸笔", audience:"family" },
+      { id:"daily_no_blame_at_table", photo:"nyreunion", title:"饭桌上不互相自责", note:"吃多吃少都不用愧疚，陪坐也是爱。这一餐，只留香气和笑声。", category:"温柔", alt:"团圆饭桌", audience:"family" },
+      { id:"daily_first_try_twenty_min", photo:"xiaohan", title:"第一次尝试只玩二十分钟", note:"画画、唱歌、学个新词，玩够就停。不评判好坏，好玩就是收获。", category:"创造", alt:"水墨画里的梅花枝", audience:"all" },
+      { id:"daily_late_blooming_flower", photo:"rapeseed", title:"晚开的花也开得美", note:"有人几十岁才开始画画、拍照。你的新爱好，今天开始也不晚。", category:"自然", alt:"金黄色油菜花田", audience:"patient" },
+      { id:"daily_paint_homeland_color", photo:"rapeseed", title:"用颜色画记忆里的地方", note:"老家、去过的海、想念的街道。几块颜色，就是一幅你的地图。", category:"创造", alt:"金黄色油菜花田", audience:"rare" },
+      { id:"daily_learn_one_chord", photo:"piano", title:"学一个新和弦或调子", note:"一个就够，弹错也好听。音乐的大门，推开一条缝就好。", category:"心跳", alt:"阳光落在钢琴琴键上", audience:"all" },
+      { id:"daily_photo_funny_pose", photo:"gugongcat", title:"拍一张搞怪照片", note:"做个鬼脸、戴顶怪帽子，家人帮拍。笑出来的照片，最值得收藏。", category:"心跳", alt:"故宫雪地里的猫海报", audience:"patient" },
+      { id:"daily_write_bad_poem", photo:"letter", title:"写一首不怕写坏的诗", note:"三行就好，押不押韵都行。写坏了也留着，它是你的第一稿。", category:"创造", alt:"桌前手写信的纸笔", audience:"all" },
+      { id:"daily_try_new_color_clothes", photo:"ferris", title:"试一件新颜色的衣服", note:"平时不敢穿的颜色，今天试试。照镜子欣赏自己，合身又好看由你定。", category:"日常", alt:"黄昏下转动的摩天轮", audience:"rare" },
+      { id:"daily_sing_out_of_tune", photo:"cinema", title:"大声唱一首跑调的歌", note:"跑调也没关系，开心最重要。家人合唱，客厅就是演唱会。", category:"心跳", alt:"夜幕下露天电影银幕", audience:"family" },
+      { id:"daily_learn_a_magic_trick", photo:"camp", title:"学一个小魔术", note:"硬币、纸牌小把戏，练给家人看。逗笑他们，你就是今晚的明星。", category:"创造", alt:"星空下亮着灯的帐篷", audience:"patient" },
+      { id:"daily_start_a_collection", photo:"kyoto", title:"开始一个小收藏", note:"叶子、票根、瓶盖都行，今天收第一件。收藏慢慢长，日子慢慢亮。", category:"日常", alt:"京都小路旁盛开的樱花", audience:"all" },
+      { id:"daily_dance_in_chair", photo:"ferris", title:"坐着也能跳一支舞", note:"跟着音乐动动手、点点头。节奏在身体里，舞台就在这里。", category:"心跳", alt:"黄昏下转动的摩天轮", audience:"patient" },
+      { id:"daily_finish_nothing", photo:"camp", title:"今天不完成任何事", note:"发呆、睡觉、看云，安排由你定。什么都不做，也是一种自在。", category:"温柔", alt:"星空下亮着灯的帐篷", audience:"all" },
+      { id:"daily_accept_one_help", photo:"picnic", title:"今天接受一份帮助", note:"买菜、陪坐、跑腿，接受一样就好。被帮助，不欠谁人情。", category:"温柔", alt:"海边草地上的野餐垫", audience:"family" },
+      { id:"daily_caregiver_happy_hour", photo:"citynight", title:"留一段快乐时光", note:"傍晚聊聊天、喝点喜欢的。照护的日子里，也要有固定的小庆祝。", category:"温柔", alt:"山顶望见城市万家灯火", audience:"family" },
+      { id:"daily_caregiver_walk", photo:"kite", title:"出去走一小圈", note:"交接陪护，去楼下走走、看看天。你回来时，气色会不一样。", category:"自然", alt:"湖边天空飞着风筝", audience:"family" },
+      { id:"daily_thank_the_helper", photo:"letter", title:"谢谢来帮忙的人", note:"邻居、朋友、志愿者，一句谢谢就好。感谢让帮助的圈子更暖。", category:"温柔", alt:"桌前手写信的纸笔", audience:"family" },
+      { id:"daily_family_photo_today", photo:"picnic", title:"今天拍一张全家福", note:"不用等节日，床边、饭桌边都行。笑一个，这张照片以后会看很多遍。", category:"心跳", alt:"海边草地上的野餐垫", audience:"all" },
+      { id:"daily_record_a_voice", photo:"cinema", title:"录一段家人的声音", note:"讲个笑话、唱句歌，存下来。声音的收藏，比照片更贴近。", category:"创造", alt:"夜幕下露天电影银幕", audience:"family" },
+      { id:"daily_leave_a_note", photo:"letter", title:"在冰箱上留张便签", note:"写句喜欢的话或明天的菜单。小小的纸条，让家有了气息。", category:"日常", alt:"桌前手写信的纸笔", audience:"family" },
+      { id:"daily_make_room_yours", photo:"rain", title:"把临时住处布置成家", note:"一张照片、一条毯子、喜欢的杯子。有你的气息，哪里都能安顿。", category:"日常", alt:"雨窗边放着书和热茶", audience:"patient" },
+      { id:"daily_caregiver_own_wish", photo:"milkyway", title:"写下照护者自己的愿望", note:"你也有想去的地方、想做的事。写下来，慢慢实现一小步。", category:"远方", alt:"夜空里横贯的银河", audience:"family" },
+      { id:"daily_share_the_load", photo:"picnic", title:"把事情分给几个人", note:"不用一个人扛完，列个小清单分一分。大家一起，路就好走一点。", category:"温柔", alt:"海边草地上的野餐垫", audience:"family" },
+      { id:"daily_celebrate_small_win", photo:"nyfireworks", title:"庆祝一件小小的好事", note:"睡了个好觉、吃下一小口、笑了。放首歌庆祝，小事也值得烟花。", category:"心跳", alt:"夜空中的烟花", audience:"all" },
+      { id:"daily_one_step_before_year_end", photo:"citynight", title:"岁末先迈一小步", note:"挑一个愿望做最小动作：发消息、存图片。绽放，从这一步加速。", category:"心跳", alt:"山顶望见城市万家灯火", audience:"all" }
     ];
     var DAILY_PER_DAY = 12;
     var DAILY_ANCHOR_DAY = Date.UTC(2026, 11, 22) / 86400000;
@@ -1189,7 +1293,7 @@ var JOURNEY_SCENES = [
       return '<article class="wish-wall-card">'
         + '<span class="tape" aria-hidden="true"></span>'
         + '<div class="wish-photo-wrap">' + photo
-        + (isNew ? '<span class="wish-new">' + ((Number(w.likes) || 0) > 0 ? '被爱心托起' : '最新') + '</span>' : '')
+        + (isNew ? '<span class="wish-badge">♥ 祝福</span>' : '')
         + '</div>'
         + '<div class="wish-card-body">'
         + wishToHtml(w.recipient)
@@ -1215,7 +1319,7 @@ var JOURNEY_SCENES = [
         + '<h3 class="font-display">🏮 2027祝福墙</h3>'
         + '<div class="hall-wish-layout">'
         + (featured ? wishCardHtml(featured, true) : '')
-        + '<div class="hall-wish-side"><p>' + (wishesPhase === 'closed' ? '跨年愿望已经收成共同记忆，挂在祝福墙上慢慢回看。' : '不用注册，留个昵称，写一句愿望，就能贴到祝福墙。送给家人朋友，也可以送给自己。爱心多的祝福，会慢慢升上来。') + '</p>'
+        + '<div class="hall-wish-side"><p>' + (wishesPhase === 'closed' ? '跨年愿望已经收成共同记忆，挂在祝福墙上慢慢回看。' : '不用注册，留个昵称，写一句愿望，就能贴到祝福墙。送给家人朋友，也可以送给自己。祝福墙按爱心数排列，爱心多的靠前。') + '</p>'
         + '<div class="hall-wish-actions"><button type="button" id="hallWishWrite">' + (wishesPhase === 'closed' ? '去祝福墙回看' : '写一句愿望') + '</button>'
         + '<button type="button" class="ghost" id="hallWishWall">去2027祝福墙</button></div></div></div></section>';
     }
@@ -1242,7 +1346,7 @@ var JOURNEY_SCENES = [
           + (closed ? '' : '<button type="button" class="wall-more" id="wallWriteBtn">写一句愿望</button>') + '</div>';
       } else {
         var shown = wishesWall.slice(0, wallShown);
-        area.innerHTML = head + '<p class="board-list-head">爱心多的祝福会慢慢升上来 · 共 ' + wishesWall.length + ' 句</p>'
+        area.innerHTML = head + '<p class="board-list-head">按爱心数排列，爱心多的靠前；爱心相同，新的在前 · 共 ' + wishesWall.length + ' 句</p>'
           + '<div class="wish-wall-grid">' + shown.map(function (w, i) { return wishCardHtml(w, i === 0); }).join('') + '</div>'
           + (wishesWall.length > wallShown ? '<button type="button" class="wall-more" id="wallMoreBtn">再看一些</button>' : '');
       }
@@ -1251,6 +1355,7 @@ var JOURNEY_SCENES = [
     }
 
     function renderWall() {
+      document.body.classList.toggle('wall-tab', tab === 'wall');
       var hallCount = cards.filter(visibleInHall).length;
       var mineCount = Object.keys(pinned).length;
       var dreamCount = Object.keys(lived).length;
@@ -3319,7 +3424,7 @@ var JOURNEY_SCENES = [
             ? '跨年前，留一句话愿望吧。收集到 2026 年 12 月 31 日 23:59，愿望会贴到2027祝福墙，大厅留入口和精选一条，跨年后收成共同记忆。'
             : '收集已结束。这一页是大家跨年时留下的共同记忆，会一直留着。';
           $('wishForm').hidden = resp.phase !== 'open';
-          $('wishHead').textContent = (resp.phase === 'open' ? '已经收到的愿望' : '共同记忆') + ' · 共 ' + wishes.length + ' 句';
+          $('wishHead').textContent = (resp.phase === 'open' ? '已经收到的愿望（爱心多的靠前）' : '共同记忆（爱心多的靠前）') + ' · 共 ' + wishes.length + ' 句';
           wishesWall = wishes.slice().sort(wishSort);
           wishesPhase = resp.phase || wishesPhase;
           $('wishList').innerHTML = wishesWall.length ? '<div class="wish-wall-grid" style="grid-template-columns:1fr">' + wishesWall.map(function (w, i) { return wishCardHtml(w, i === 0); }).join('') + '</div>'
@@ -3514,6 +3619,13 @@ var JOURNEY_SCENES = [
       else if (sheetHash && !$('sheetOverlay').hidden) closeSheet();
     }
     window.addEventListener('hashchange', applyHash);
+    (function initTabsHint() {
+      var nav = $('tabsNav'), wrap = $('tabsWrap'); if (!nav || !wrap) return;
+      function update() { wrap.classList.toggle('at-end', nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4); }
+      nav.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update);
+      update();
+    })();
     (function initLantern() {
       var el = $('newyearLantern'); if (!el) return;
       var until = Date.UTC(2026, 11, 31, 16, 0, 0); /* 2027-01-01 00:00 Asia/Shanghai 自动下线 */
