@@ -289,6 +289,12 @@ const WCD_OPEN_MS = Date.UTC(2027, 0, 31, 16, 0, 0); // 2027-02-01 00:00 CST
 const WCD_CLOSE_MS = Date.UTC(2027, 1, 4, 16, 0, 0); // 2027-02-05 00:00 CST
 const WCD_MAX_TOTAL = 2000;
 const WISH_DEADLINE_MS = Date.UTC(2026, 11, 31, 15, 59, 59); // 2026-12-31 23:59:59 CST
+// 祝福配图白名单：只存图库编号，11 张新年图；不合规回退随机一张
+const WISH_PHOTO_KEYS = ["nylantern", "nypapercut", "nydecor", "nyfireworks", "nyorange", "nycouplet", "nycandy", "nysheep", "nydumpling", "nytangyuan", "nyreunion"];
+function wishPhotoOrRandom(v) {
+  const key = String(v || "");
+  return WISH_PHOTO_KEYS.includes(key) ? key : WISH_PHOTO_KEYS[Math.floor(Math.random() * WISH_PHOTO_KEYS.length)];
+}
 const WCD_GRAY_RULES = [
   { category: "医疗建议", words: ["治疗方案","应该吃药","吃什么药","用药剂量","剂量","偏方","保健品","化疗方案","靶向药","免疫治疗","做手术","停药","换药","疗效","治愈率","生存率","复发率"] },
   { category: "治愈暗示", words: ["一定能治好","一定会好","肯定能好","根治","包治","治好癌症","战胜病魔","打败癌症","战胜癌症","康复如初","药到病除"] },
@@ -969,7 +975,7 @@ export async function onRequest({ request, env }) {
         if (!raw) continue;
         try {
           const c = JSON.parse(raw);
-          if (c.wish) wishes.push({ id: c.id, text: c.title, nickname: c.contributor, recipient: String(c.recipient || "").replace(/@/g, "").slice(0, 12), likes: Math.max(0, Number((await store.get(`like_${c.id}`)) || 0)), createdAt: c.createdAt });
+          if (c.wish) wishes.push({ id: c.id, text: c.title, nickname: c.contributor, recipient: String(c.recipient || "").replace(/@/g, "").slice(0, 12), photo: WISH_PHOTO_KEYS.includes(c.photo) ? c.photo : "", likes: Math.max(0, Number((await store.get(`like_${c.id}`)) || 0)), createdAt: c.createdAt });
         } catch {}
       }
       return json({ ok: true, phase: Date.now() <= WISH_DEADLINE_MS ? "open" : "closed", count: wishes.length, wishes });
@@ -1027,7 +1033,7 @@ export async function onRequest({ request, env }) {
       const withdrawCode = randomHex(6);
       const card = {
         id, title: text, note: "", category: "一句愿望", mood: "",
-        photo: "", photoSource: "", contributor: nickname, contributorKey,
+        photo: wishPhotoOrRandom(body?.photo), photoSource: "", contributor: nickname, contributorKey,
         wish: true, guestWish: !session, recipient,
         withdrawHash: await sha256Hex(withdrawCode),
         createdAt: new Date(now).toISOString(),

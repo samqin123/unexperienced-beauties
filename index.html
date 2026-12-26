@@ -210,7 +210,6 @@
       .wish-wall-text { margin:.5rem 0 .65rem; text-align:center; font-size:21px; line-height:1.65; color:#2e2a22; }
       .wish-sign { margin:0; text-align:right; font-size:17.5px; line-height:1.45; color:#5f5340; }
       .wish-like { font-variant-numeric:tabular-nums; }
-      .wish-badge { position:absolute; top:.5rem; left:.5rem; z-index:2; display:inline-block; background:#b3261e; color:#fff; border:1px solid #ffe08a; border-radius:999px; padding:.16rem .6rem; font-size:.72rem; font-weight:700; }
       .wall-empty { margin-top:1.15rem; text-align:center; background:#fff8ea; color:#33302a; border:1.5px dashed #d4a017; border-radius:12px; padding:2rem 1.2rem; }
       .wall-empty .lantern-body{margin:0 auto}
       .wall-more { display:block; margin:1.2rem auto 0; min-height:44px; border:1.5px solid #b3261e; background:#fff8ea; color:#a51f1a; border-radius:999px; padding:.65rem 1.4rem; font-weight:700; }
@@ -241,6 +240,18 @@
       .wish-like{min-height:44px;border:1.5px solid #e3b7ae;background:#fff;color:#b3261e;border-radius:999px;padding:.45rem .95rem;font-weight:700;display:inline-flex;gap:.4rem;align-items:center}
       .wish-like[aria-pressed="true"]{background:#b3261e;color:#fff;border-color:#b3261e}
       .wish-preview{margin-top:1rem}
+      .wish-photo-picker{margin-top:.9rem}
+      .wish-photo-picker-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+      .wish-photo-picker-head .board-list-head{margin:0}
+      .wish-photo-shuffle{min-height:44px;flex:none;border:1.5px solid #b3261e;background:#fff8ea;color:#a51f1a;border-radius:999px;padding:.45rem 1rem;font-weight:700;cursor:pointer}
+      .wish-photo-strip{display:flex;gap:.6rem;overflow-x:auto;padding:.55rem .15rem .35rem;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+      .wish-photo-option{position:relative;flex:none;width:4.6rem;min-width:44px;min-height:44px;padding:0;border:2px solid transparent;border-radius:8px;background:none;cursor:pointer;text-align:center}
+      .wish-photo-option img{width:100%;height:3.4rem;object-fit:cover;border-radius:6px;display:block}
+      .wish-photo-option span{display:block;margin-top:.25rem;font-size:.78rem;color:var(--dim);white-space:nowrap}
+      .wish-photo-option[aria-pressed="true"]{border-color:#b3261e;box-shadow:0 0 0 2px #ffe08a}
+      .wish-photo-option[aria-pressed="true"] span{color:#a51f1a;font-weight:700}
+      .wish-photo-option .wish-photo-check{display:none;position:absolute;top:-.45rem;right:-.35rem;width:1.35rem;height:1.35rem;margin:0;border-radius:50%;background:#b3261e;color:#fff;font-size:.85rem;font-weight:700;line-height:1.35rem;text-align:center}
+      .wish-photo-option[aria-pressed="true"] .wish-photo-check{display:block;color:#fff}
       /* v4：移动首屏露字 + tab 横滑提示（Mica 评审有卡状态） */
       .tabs-wrap{position:relative;min-width:0;max-width:100%}
       .tabs-more{display:none}
@@ -1274,8 +1285,23 @@ var JOURNEY_SCENES = [
       [/城市|灯火|夜景|远方|旅行|出发|去看/, 'citynight'],
       [/面|面条|长寿面/, 'noodles']
     ];
+    /* 投稿可选配图：11 张新年图库（编号即保存值，后端同名单校验） */
+    var WISH_PHOTO_LIBRARY = [
+      ['nylantern', '红灯笼'], ['nypapercut', '剪纸福'], ['nydecor', '舞龙'],
+      ['nyfireworks', '烟花'], ['nyorange', '柑橘'], ['nycouplet', '春联'],
+      ['nycandy', '年糖'], ['nysheep', '羊年大吉'], ['nydumpling', '饺子'],
+      ['nytangyuan', '汤圆'], ['nyreunion', '团圆饭']
+    ];
+    function isWishLibraryPhoto(key) {
+      return WISH_PHOTO_LIBRARY.some(function (it) { return it[0] === key; }) && !!PHOTOS[key];
+    }
+    function randomWishPhoto(exclude) {
+      var pool = WISH_PHOTO_LIBRARY.filter(function (it) { return it[0] !== exclude && PHOTOS[it[0]]; });
+      return pool[Math.floor(Math.random() * pool.length)][0];
+    }
     var WISH_PHOTO_WARM = ['nylantern', 'nypapercut', 'nydecor', 'nyfireworks', 'nyorange', 'nycouplet', 'nycandy', 'nysheep', 'nydumpling', 'nytangyuan', 'nyreunion', 'xiaohan', 'gugongcat', 'citynight', 'teahouse', 'letter', 'snowman'];
     function wishPhotoKey(w) {
+      if (w && isWishLibraryPhoto(w.photo)) return w.photo;
       var text = String((w && w.text) || '') + ' ' + String((w && w.recipient) || '');
       for (var i = 0; i < WISH_PHOTO_RULES.length; i++) {
         if (WISH_PHOTO_RULES[i][0].test(text) && PHOTOS[WISH_PHOTO_RULES[i][1]]) return WISH_PHOTO_RULES[i][1];
@@ -1293,7 +1319,6 @@ var JOURNEY_SCENES = [
       return '<article class="wish-wall-card">'
         + '<span class="tape" aria-hidden="true"></span>'
         + '<div class="wish-photo-wrap">' + photo
-        + (isNew ? '<span class="wish-badge">♥ 祝福</span>' : '')
         + '</div>'
         + '<div class="wish-card-body">'
         + wishToHtml(w.recipient)
@@ -1319,7 +1344,7 @@ var JOURNEY_SCENES = [
         + '<h3 class="font-display">🏮 2027祝福墙</h3>'
         + '<div class="hall-wish-layout">'
         + (featured ? wishCardHtml(featured, true) : '')
-        + '<div class="hall-wish-side"><p>' + (wishesPhase === 'closed' ? '跨年愿望已经收成共同记忆，挂在祝福墙上慢慢回看。' : '不用注册，留个昵称，写一句愿望，就能贴到祝福墙。送给家人朋友，也可以送给自己。祝福墙按爱心数排列，爱心多的靠前。') + '</p>'
+        + '<div class="hall-wish-side"><p>' + (wishesPhase === 'closed' ? '跨年愿望已经收成共同记忆，挂在祝福墙上慢慢回看。' : '不用注册，留个昵称，写一句愿望，就能贴到祝福墙。送给家人朋友，也可以送给自己。祝福会慢慢挂上来' + (wishesWall && wishesWall.length ? '，已有 ' + wishesWall.length + ' 句' : '') + '；爱心多的靠前。') + '</p>'
         + '<div class="hall-wish-actions"><button type="button" id="hallWishWrite">' + (wishesPhase === 'closed' ? '去祝福墙回看' : '写一句愿望') + '</button>'
         + '<button type="button" class="ghost" id="hallWishWall">去2027祝福墙</button></div></div></div></section>';
     }
@@ -1332,7 +1357,7 @@ var JOURNEY_SCENES = [
     function renderWishWall(area) {
       var closed = wishesPhase === 'closed';
       var head = '<section class="wall-hero"><div><h3 class="font-display">' + (closed ? '2027祝福墙 · 共同记忆' : '2027祝福墙') + '</h3>'
-        + '<p>' + (closed ? '这些愿望是大家跨年时留下的共同记忆，会一直留着，慢慢回看。' : '团圆、温暖、家庭。愿望会慢慢挂上来，送给家人朋友，也可以送给自己。') + '</p></div>'
+        + '<p>' + (closed ? '这些愿望是大家跨年时留下的共同记忆，会一直留着，慢慢回看。' : '团圆、温暖、家庭。祝福会慢慢挂上来' + (wishesWall && wishesWall.length ? '，已有 ' + wishesWall.length + ' 句' : '') + '。送给家人朋友，也可以送给自己。') + '</p></div>'
         + '<span class="lantern-body font-display" aria-hidden="true">福</span></section>';
       if (!wishesWall) {
         area.innerHTML = head + '<p class="section-note" style="margin-top:1rem">正在翻祝福墙…</p>';
@@ -1341,7 +1366,7 @@ var JOURNEY_SCENES = [
       }
       if (!wishesWall.length) {
         area.innerHTML = head + '<div class="wall-empty"><span class="lantern-body font-display" aria-hidden="true">福</span>'
-          + '<p class="font-display" style="font-size:1.15rem;margin:1rem 0 0">祝福墙还空着，愿望会慢慢挂上来。想留一句时，再写也不迟。</p>'
+          + '<p class="font-display" style="font-size:1.15rem;margin:1rem 0 0">祝福墙还空着，祝福会慢慢挂上来。想留一句时，再写也不迟。</p>'
           + '<p class="section-note">可以送给家人朋友，也可以送给自己；昵称选填。</p>'
           + (closed ? '' : '<button type="button" class="wall-more" id="wallWriteBtn">写一句愿望</button>') + '</div>';
       } else {
@@ -3407,7 +3432,10 @@ var JOURNEY_SCENES = [
         + '<label class="field">2027，你的一句话愿望（60 字以内）<textarea id="wishEntryText" rows="3" maxlength="60" placeholder="比如：2027，想和家人去看一次海。"></textarea></label>'
         + '<label class="field">昵称（愿望卡上会写明）<input type="text" id="wishNickname" maxlength="20" placeholder="比如：小站的路人"></label>'
         + '<label class="field">送给谁（选填）<span class="hint">勿填真实姓名和电话；只是昵称文本，不绑定账号、不会通知对方。</span><span class="recipient-row"><input type="text" id="wishRecipient" maxlength="12" placeholder="写个昵称，或写『自己』"><button type="button" id="wishToSelf">送给自己</button></span></label>'
-        + '<div class="wish-preview"><p class="board-list-head">预览</p><div id="wishPreview"></div></div>'
+        + '<div class="wish-preview"><p class="board-list-head">预览</p><div id="wishPreview"></div>'
+        + '<div class="wish-photo-picker"><div class="wish-photo-picker-head"><p class="board-list-head">选一张配图（不选也可以）</p>'
+        + '<button type="button" class="wish-photo-shuffle" id="wishPhotoShuffle">换一张</button></div>'
+        + '<div class="wish-photo-strip" id="wishPhotoStrip" role="group" aria-label="祝福配图"></div></div></div>'
         + '<div class="board-compose-row"><span class="char-count" id="wishCount"></span>'
         + '<button type="button" class="btn primary" id="wishSend">贴到祝福墙</button></div>'
         + '<p class="section-note">不用登录，留个昵称就好。登录后许愿，别人实现了你的愿望，你会在站内消息里收到通知；游客许愿没有账号，无法收到通知，但会给你一个撤回码，想撤回时凭它来。</p>'
@@ -3424,23 +3452,46 @@ var JOURNEY_SCENES = [
             ? '跨年前，留一句话愿望吧。收集到 2026 年 12 月 31 日 23:59，愿望会贴到2027祝福墙，大厅留入口和精选一条，跨年后收成共同记忆。'
             : '收集已结束。这一页是大家跨年时留下的共同记忆，会一直留着。';
           $('wishForm').hidden = resp.phase !== 'open';
-          $('wishHead').textContent = (resp.phase === 'open' ? '已经收到的愿望（爱心多的靠前）' : '共同记忆（爱心多的靠前）') + ' · 共 ' + wishes.length + ' 句';
+          $('wishHead').textContent = (resp.phase === 'open' ? '祝福会慢慢挂上来' : '共同记忆') + ' · 共 ' + wishes.length + ' 句 · 爱心多的靠前';
           wishesWall = wishes.slice().sort(wishSort);
           wishesPhase = resp.phase || wishesPhase;
           $('wishList').innerHTML = wishesWall.length ? '<div class="wish-wall-grid" style="grid-template-columns:1fr">' + wishesWall.map(function (w, i) { return wishCardHtml(w, i === 0); }).join('') + '</div>'
-            : '<p class="section-note">祝福墙还空着，愿望会慢慢挂上来。想留一句时，再写也不迟。</p>';
+            : '<p class="section-note">祝福墙还空着，祝福会慢慢挂上来。想留一句时，再写也不迟。</p>';
         }).catch(function () { $('wishPhase').textContent = '愿望入口暂时读不到，稍后再打开试试。'; });
       }
       loadWishes();
       var textEl = $('wishEntryText');
+      var selectedWishPhoto = randomWishPhoto('');
+      function renderWishPhotoStrip() {
+        var strip = $('wishPhotoStrip'); if (!strip) return;
+        strip.innerHTML = WISH_PHOTO_LIBRARY.map(function (it) {
+          var on = it[0] === selectedWishPhoto;
+          return '<button type="button" class="wish-photo-option" data-wish-photo="' + it[0] + '" aria-pressed="' + on + '" aria-label="配图：' + it[1] + '">'
+            + '<img src="' + PHOTOS[it[0]] + '" alt="" loading="lazy"><span>' + it[1] + '</span>'
+            + '<span class="wish-photo-check" aria-hidden="true">✓</span></button>';
+        }).join('');
+      }
+      $('wishPhotoStrip').addEventListener('click', function (ev) {
+        var btn = ev.target.closest ? ev.target.closest('[data-wish-photo]') : null;
+        if (!btn) return;
+        selectedWishPhoto = btn.getAttribute('data-wish-photo');
+        renderWishPhotoStrip(); updateWishPreview();
+      });
+      $('wishPhotoShuffle').addEventListener('click', function () {
+        selectedWishPhoto = randomWishPhoto(selectedWishPhoto);
+        renderWishPhotoStrip(); updateWishPreview();
+        var on = $('wishPhotoStrip').querySelector('[aria-pressed="true"]');
+        if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
       function updateWishPreview() {
         var rEl = $('wishRecipient'); if (rEl) { var cleaned = cleanRecipient(rEl.value); if (rEl.value !== cleaned && rEl.value.indexOf('@') >= 0) rEl.value = cleaned; }
-        $('wishPreview').innerHTML = wishCardHtml({ text: textEl.value.trim() || '2027，想和家人去看一次海。', nickname: $('wishNickname').value.trim() || '小站的路人', recipient: $('wishRecipient').value }, false);
+        $('wishPreview').innerHTML = wishCardHtml({ text: textEl.value.trim() || '2027，想和家人去看一次海。', nickname: $('wishNickname').value.trim() || '小站的路人', recipient: $('wishRecipient').value, photo: selectedWishPhoto }, false);
       }
       textEl.addEventListener('input', function () { $('wishCount').textContent = textEl.value.length + ' / 60'; updateWishPreview(); });
       $('wishNickname').addEventListener('input', updateWishPreview);
       $('wishRecipient').addEventListener('input', updateWishPreview);
       $('wishToSelf').addEventListener('click', function () { $('wishRecipient').value = '自己'; updateWishPreview(); });
+      renderWishPhotoStrip();
       updateWishPreview();
       $('wishSend').addEventListener('click', function () {
         var text = textEl.value.trim();
@@ -3448,7 +3499,7 @@ var JOURNEY_SCENES = [
         if (!text) { showMsg('写一句话愿望就好。', false); return; }
         if (!auth && !nickname) { showMsg('留个昵称吧，愿望卡上会写明是你许的。', false); return; }
         var btn = $('wishSend'); btn.disabled = true; btn.textContent = '正在贴…';
-        api('/api/wish', { method: 'POST', body: { text: text, nickname: nickname, recipient: cleanRecipient($('wishRecipient').value) } })
+        api('/api/wish', { method: 'POST', body: { text: text, nickname: nickname, recipient: cleanRecipient($('wishRecipient').value), photo: selectedWishPhoto } })
           .then(function (resp) {
             btn.disabled = false; btn.textContent = '贴到祝福墙';
             if (resp.support) { showMsg(resp.support, true); return; }
@@ -3456,7 +3507,7 @@ var JOURNEY_SCENES = [
             try { localStorage.setItem('wish_withdraw_' + resp.id, resp.withdrawCode); } catch (e) {}
             showMsg('愿望贴到2027祝福墙了。撤回码 ' + resp.withdrawCode + ' 请记好，想撤回时凭它来。'
               + (resp.guest ? '你是以游客身份许的愿，别人实现了它，我们没法通知你——但愿望本身已经在路上了。' : '别人实现了你的愿望，你会在站内消息里收到通知。'), true);
-            $('wishRecipient').value = ''; updateWishPreview(); loadWishes(); loadSharedCards(); if (tab === 'hall' || tab === 'wall') renderWall();
+            $('wishRecipient').value = ''; selectedWishPhoto = randomWishPhoto(selectedWishPhoto); renderWishPhotoStrip(); updateWishPreview(); loadWishes(); loadSharedCards(); if (tab === 'hall' || tab === 'wall') renderWall();
           })
           .catch(function (e) {
             btn.disabled = false; btn.textContent = '贴到祝福墙';
